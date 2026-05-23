@@ -783,7 +783,7 @@ elseif(auth()->user()->role == 'operator_dinas'){
                     'Dokumen perkawinan belum ada'
                 );
 
-            }
+            }//
 
             /*
             |--------------------------------------------------------------------------

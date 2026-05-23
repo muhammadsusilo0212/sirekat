@@ -7,9 +7,11 @@ use App\Models\Pengajuan;
 use thiagoalessio\TesseractOCR\TesseractOCR;
 use App\Models\Dokumen;
 use App\Models\HasilOcr;
-use Imagick;
+use App\Models\KkAnggota;
 use App\Models\HasilExtraction;
-
+use App\Services\Ocr\TextNormalizer;
+use App\Services\Ocr\KkParser;
+use App\Services\Ocr\SuratPengantarParser;
 class DinasPengajuanController extends Controller
 {
     /**
@@ -133,88 +135,43 @@ class DinasPengajuanController extends Controller
 
                     /*
                     |--------------------------------------------------------------------------
-                    | PDF → IMAGE
+                    | OPENCV PREPROCESSING
                     |--------------------------------------------------------------------------
                     */
 
-                    if(
-                        str_contains(
-                            $mimeType,
-                            'pdf'
-                        )
-                    ){
+                    // lokasi hasil preprocess
+                    $processedImage = base_path(
 
-                        $imagePath = storage_path(
+                        'temp/' .
 
-                            'app/temp/' .
+                        pathinfo(
+                            $item->file,
+                            PATHINFO_FILENAME
+                        ) . '_processed.jpg'
 
-                            pathinfo(
-                                $item->file,
-                                PATHINFO_FILENAME
-                            ) . '.jpg'
+                    );
 
-                        );
+                 
+                    // jalankan Python OpenCV
+                   $command =
 
-                        // Buat folder temp
-                        if(
-                            !file_exists(
-                                storage_path('app/temp')
-                            )
-                        ){
+                    '"C:\\laragon\\bin\\python\\python-3.13\\python.exe" '
 
-                            mkdir(
-                                storage_path('app/temp'),
-                                0777,
-                                true
-                            );
+                    . base_path('python/preprocess.py') . ' '
 
-                        }
+                    . escapeshellarg($filePath)
 
-                        // Convert PDF -> JPG
-                        $imagick = new Imagick();
+                    . ' '
 
-                        $imagick->setResolution(300, 300);
+                    . escapeshellarg($processedImage)
 
-                        $imagick->readImage($filePath . '[0]');
-                     
-                        // Grayscale
-                        $imagick->setImageColorspace(
-                            Imagick::COLORSPACE_GRAY
-                        );
+                    . ' 2>&1';
 
-                        // Tingkatkan contrast
-                        $imagick->contrastImage(true);
+                    shell_exec($command);
 
-                        // Sharpen
-                        $imagick->sharpenImage(0, 1);
 
-                        // Threshold hitam putih
-                        $imagick->thresholdImage(18000);
-
-                        $imagick->setImageFormat('jpg');
-
-                        $imagick->writeImage($imagePath);
-
-                        $imagick->clear();
-
-                        $imagick->destroy();
-
-                        // OCR pakai image hasil convert
-                        $ocrFile = $imagePath;
-
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | IMAGE LANGSUNG OCR
-                    |--------------------------------------------------------------------------
-                    */
-
-                    else {
-
-                        $ocrFile = $filePath;
-
-                    }
+                    // OCR pakai hasil preprocess
+                    $ocrFile = $processedImage;
 
                     /*
                     |--------------------------------------------------------------------------
@@ -230,8 +187,19 @@ class DinasPengajuanController extends Controller
 
                         ->lang('ind')
                         
-                        ->psm(6)
+                        ->psm(4)
                         ->run();
+
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | NORMALIZER
+                    |--------------------------------------------------------------------------
+                    */
+
+                        // normalisasi text hasil OCR
+                        $text = TextNormalizer::normalize($text);
+
 
                     /*
                     |--------------------------------------------------------------------------
@@ -254,141 +222,35 @@ class DinasPengajuanController extends Controller
                     ]);
                     /*
                     |--------------------------------------------------------------------------
-                    | RULE ENGINE
+                    | PARSING BERDASARKAN JENIS DOKUMEN
                     |--------------------------------------------------------------------------
-                    |
-                    | Bagian ini mengambil field penting
-                    | dari hasil OCR dokumen Dukcapil.
-                    |
                     */
 
-                    $cleanText = strtoupper($text);
+                    if($item->jenis_dokumen == 'KK'){
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | KK EXTRACTION
-                    |--------------------------------------------------------------------------
-                    |
-                    | Extraction field global Kartu Keluarga.
-                    |
-                    */
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | NOMOR KK
-                    |--------------------------------------------------------------------------
-                    |
-                    | Mencari angka 16 digit.
-                    |
-                    */
-
-                    preg_match(
-
-                        '/\b\d{16}\b/',
-
-                        $cleanText,
-
-                        $matchNomorKk
-
-                    );
-
-                    if(isset($matchNomorKk[0])){
-
-                        HasilExtraction::create([
-
-                            'hasil_ocr_id' => $ocr->id,
-
-                            'field_name' => 'nomor_kk',
-
-                            'field_value' => $matchNomorKk[0],
-
-                            'confidence' => 95,
-
-                            'is_valid' => true
-
-                        ]);
+                        KkParser::process(
+                            $ocr,
+                            $text
+                        );
 
                     }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | NAMA KEPALA KELUARGA
-                    |--------------------------------------------------------------------------
-                    |
-                    | Mengambil nama setelah text:
-                    | NAMA KEPALA KELUARGA
-                    |
-                    */
+                    elseif(
+                        $item->jenis_dokumen
+                        == 'SURAT_PENGANTAR_UPT'
+                    ){
 
-                    preg_match(
-
-                        '/NAMA\s+KEPALA\s+KELUARGA\s*[:\-]?\s*(.+)/i',
-
-                        $text,
-
-                        $matchNamaKk
-
-                    );
-
-                    if(isset($matchNamaKk[1])){
-
-                        HasilExtraction::create([
-
-                            'hasil_ocr_id' => $ocr->id,
-
-                            'field_name' => 'nama_kepala_keluarga',
-
-                            'field_value' => trim($matchNamaKk[1]),
-
-                            'confidence' => 90,
-
-                            'is_valid' => true
-
-                        ]);
-
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | ALAMAT
-                    |--------------------------------------------------------------------------
-                    */
-
-                    preg_match(
-
-                        '/ALAMAT\s*[:\-]?\s*(.+)/i',
-
-                        $text,
-
-                        $matchAlamat
-
-                    );
-
-                    if(isset($matchAlamat[1])){
-
-                        HasilExtraction::create([
-
-                            'hasil_ocr_id' => $ocr->id,
-
-                            'field_name' => 'alamat',
-
-                            'field_value' => trim($matchAlamat[1]),
-
-                            'confidence' => 85,
-
-                            'is_valid' => true
-
-                        ]);
+                        SuratPengantarParser::process(
+                            $ocr,
+                            $text
+                        );
 
                     }
 
 
-
-
-
-
+                                        
                 } catch (\Exception $e) {
-
+                    // Simpan hasil OCR gagal
                     HasilOcr::create([
 
                         'dokumen_id' => $item->id,
@@ -408,6 +270,9 @@ class DinasPengajuanController extends Controller
                 }
 
             }
+
+
+                     
 
             /*
             |--------------------------------------------------------------------------

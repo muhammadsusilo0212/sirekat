@@ -90,14 +90,14 @@
 
                     <label class="form-label fw-semibold">
 
-                        Upload PDF
+                        Upload Berkas
 
                     </label>
 
                     <input type="file"
                            name="file"
                            class="form-control"
-                           accept=".pdf"
+                           accept=".pdf, .jpg, .jpeg, .png"
                            required>
 
                     <small class="text-muted">

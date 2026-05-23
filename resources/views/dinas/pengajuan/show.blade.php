@@ -297,7 +297,7 @@
                     Hasil Extraction
 
                 </h5>
-
+                    
                 @foreach($pengajuan->dokumen as $dokumen)
                 @php
 
@@ -405,7 +405,7 @@
 
 <div class="mt-4">
 
-    <a href="{{ route('pengajuan.index') }}"
+    <a href="{{ route('dinas.pengajuan.index') }}"
        class="btn btn-secondary">
 
         <i class="fas fa-arrow-left me-1"></i>
