@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use Illuminate\Http\Request;
 use App\Models\Pengajuan;
-use thiagoalessio\TesseractOCR\TesseractOCR;
 use App\Models\Dokumen;
 use App\Models\HasilOcr;
 use App\Models\KkAnggota;
@@ -179,27 +178,157 @@ class DinasPengajuanController extends Controller
                     |--------------------------------------------------------------------------
                     */
 
-                    $text = (new TesseractOCR($ocrFile))
+                    
+                    // jalankan Python OpenCV
+                   $command =
 
-                        ->executable(
-                            'C:\Program Files\Tesseract-OCR\tesseract.exe'
-                        )
+                    '"C:\\laragon\\bin\\python\\python-3.13\\python.exe" '
 
-                        ->lang('ind')
-                        
-                        ->psm(4)
-                        ->run();
+                    . base_path('python/preprocess.py') . ' '
+
+                    . escapeshellarg($filePath)
+
+                    . ' '
+
+                    . escapeshellarg($processedImage)
+
+                    . ' 2>&1';
+
+                    shell_exec($command);
 
 
+                    // OCR pakai hasil preprocess
+                    $ocrFile = $processedImage;
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | OCR PROCESS
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $command =
+
+                        '"' . base_path('venv/Scripts/python.exe') . '" '
+
+                        . base_path('python/ocr_service.py') . ' '
+
+                        . escapeshellarg($ocrFile);
+
+                    $text = shell_exec($command);
+
+                    /*/*
+                    |--------------------------------------------------------------------------
+                    | DECODE JSON OCR
+                    |--------------------------------------------------------------------------
+                    */
+                    $text = trim($text);
+
+                    // hapus karakter aneh UTF
+                    $text = preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $text);
+
+                    // decode JSON OCR
+                    $data = json_decode($text, true);
+
+                    // cek error decoding JSON
+                    if (json_last_error() !== JSON_ERROR_NONE) {
+
+                        throw new \Exception(json_last_error_msg());
+
+                    }
+
+                    $plainText = '';
+
+                    $totalScore = 0;
+                    $totalText  = 0;
+
+                    if (is_array($data)) {
+
+                        foreach ($data as $ocrItem) {
+
+                            // ambil text OCR
+                            $ocrText = $ocrItem['text']
+                                ?? $ocrItem['TEXT']
+                                ?? '';
+
+                            // ambil score OCR
+                            $ocrScore = (float) (
+
+                                $ocrItem['score']
+                                ?? $ocrItem['SCORE']
+                                ?? 0
+
+                            );
+
+                            // pastikan text string
+                            $ocrText = trim((string) $ocrText);
+
+                            // gabungkan text
+                            if ($ocrText != '') {
+
+                                $plainText .= $ocrText . "\n";
+
+                            }
+
+                            // hitung confidence
+                            if ($ocrScore > 0) {
+
+                                $totalScore += $ocrScore;
+                                $totalText++;
+
+                            }
+
+                        }
+
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | HITUNG CONFIDENCE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $confidence = 0;
+
+                    if ($totalText > 0) {
+
+                        $confidence = ($totalScore / $totalText) * 100;
+
+                        // bulatkan 2 angka belakang
+                        $confidence = round($confidence, 2);
+
+                    }
+                    /*
+                    |--------------------------------------------------------------------------
+                    | CLEAN JSON OCR
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $text = mb_convert_encoding(
+                        $text,
+                        'UTF-8',
+                        'UTF-8'
+                    );
+
+                    $text = preg_replace(
+                        '/[^\x20-\x7E\s]/u',
+                        '',
+                        $text
+                    );
                     /*
                     |--------------------------------------------------------------------------
                     | NORMALIZER
                     |--------------------------------------------------------------------------
                     */
 
-                        // normalisasi text hasil OCR
-                        $text = TextNormalizer::normalize($text);
+                    // normalisasi plain text hasil OCR
+                    $plainText = TextNormalizer::normalize($plainText);
 
+                    // hapus karakter non-printable
+                    $plainText = preg_replace(
+                        '/[\x00-\x1F\x7F-\x9F]/u',
+                        '',
+                        $plainText
+                    );
 
                     /*
                     |--------------------------------------------------------------------------
@@ -211,7 +340,14 @@ class DinasPengajuanController extends Controller
 
                         'dokumen_id' => $item->id,
 
+                        // simpan JSON OCR lengkap
                         'hasil_text' => $text,
+
+                        // simpan plain text bersih
+                        'hasil_plain' => $plainText,
+
+                        // confidence OCR
+                        'confidence' => round($confidence, 2),
 
                         'status' => 'SUCCESS',
 
