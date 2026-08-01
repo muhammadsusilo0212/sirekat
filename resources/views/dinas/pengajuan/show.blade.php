@@ -403,17 +403,108 @@
 
                 </div>
 
-<div class="mt-4">
 
-    <a href="{{ route('dinas.pengajuan.index') }}"
-       class="btn btn-secondary">
 
-        <i class="fas fa-arrow-left me-1"></i>
+                <!--
+                |--------------------------------------------------------------------------
+                | HASIL VALIDASI SURAT PENGANTAR
+                |--------------------------------------------------------------------------
+                |
+                | Menampilkan hasil perbandingan antara data input operator
+                | dengan hasil ekstraksi OCR Surat Pengantar menggunakan
+                | algoritma Levenshtein Distance.
+                |
+                -->
 
-        Kembali
+                <div class="card mt-3">
 
-    </a>
+                    <div class="card-header bg-success text-white">
 
-</div>
+                        <strong>
+                            Hasil Validasi Surat Pengantar
+                        </strong>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="table-responsive">
+
+                            <table class="table table-bordered table-striped">
+
+                                <thead class="table-success">
+
+                                    <tr>
+
+                                        <th width="20%">Field</th>
+
+                                        <th width="30%">Input Operator</th>
+
+                                        <th width="30%">Hasil OCR</th>
+
+                                        <th width="20%" class="text-center">
+                                            Similarity
+                                        </th>
+
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+
+                                @foreach($validasi as $item)
+
+                                    <tr>
+
+                                        <td>
+
+                                            {{ $item['label'] }}
+
+                                        </td>
+
+                                        <td>
+
+                                            {{ $item['operator'] }}
+
+                                        </td>
+
+                                        <td>
+
+                                            {{ $item['ocr'] }}
+
+                                        </td>
+
+                                        <td class="text-center">
+
+                                            {{ $item['similarity'] }} %
+
+                                        </td>
+
+                                    </tr>
+
+                                @endforeach
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="mt-4">
+
+                    <a href="{{ route('dinas.pengajuan.index') }}"
+                    class="btn btn-secondary">
+
+                        <i class="fas fa-arrow-left me-1"></i>
+
+                        Kembali
+
+                    </a>
+
+                </div>
 
 @endsection

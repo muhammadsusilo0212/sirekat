@@ -433,9 +433,8 @@
             <nav class="mt-2 px-2">
 
                 <ul class="nav nav-pills nav-sidebar flex-column"
-                    data-widget="treeview"
-                    role="menu"
-                    data-accordion="false">
+                data-widget="treeview"
+                data-accordion="false">
 
                     <li class="nav-item">
                         @if(auth()->user()->role == 'admin')
@@ -456,7 +455,7 @@
 
                                 <i class="nav-icon fas fa-home"></i>
 
-                                <p>Dashboard</p>
+                                <p>Dinas Dashboard</p>
 
                             </a>
 
@@ -467,7 +466,7 @@
 
                                 <i class="nav-icon fas fa-home"></i>
 
-                                <p>Dashboard</p>
+                                <p>Kecamatan Dashboard</p>
 
                             </a>
 
@@ -622,7 +621,11 @@
 </div>
 
 <!-- SweetAlert2 Notifikasi  -->
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script
+    src="https://cdn.jsdelivr.net/npm/sweetalert2@11"
+    integrity="HASH_SRI"
+    crossorigin="anonymous">
+</script>
 @if(session('success'))
 
 <script>

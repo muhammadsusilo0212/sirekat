@@ -5,614 +5,474 @@ namespace App\Services\Ocr;
 use App\Models\HasilExtraction;
 
 class SuratPengantarParser
-
 {
-
-    public static function process($ocr, $text)
+    public static function process($hasilOcr, $ocrText)
     {
-        // NORMALIZE OCR TEXT
-        $text = self::normalize($text);
+        /*
+        |--------------------------------------------------------------------------
+        | DECODE JSON OCR
+        |--------------------------------------------------------------------------
+        */
 
-        // EXTRACTION
-        self::extractNomorSurat($ocr, $text);
+        $ocrData = json_decode($ocrText, true);
 
-        self::extractTanggalSurat($ocr, $text);
-
-        self::extractNamaBayi($ocr, $text);
-
-        self::extractNikBayi($ocr, $text);
-
-        self::extractJenisKelamin($ocr, $text);
-
-        self::extractTempatLahir($ocr, $text);
-
-        self::extractTanggalLahir($ocr, $text);
-
-        self::extractAnakKe($ocr, $text);
-
-        self::extractNamaAyah($ocr, $text);
-
-        self::extractNikAyah($ocr, $text);
-
-        self::extractNamaIbu($ocr, $text);
-
-        self::extractNikIbu($ocr, $text);
-
-        self::extractAlamat($ocr, $text);
-
-         self::extractKecamatanUpt($ocr, $text);
-
-        self::extractStatusPerkawinan($ocr, $text);
-
-       
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | NORMALIZE OCR TEXT
-    |--------------------------------------------------------------------------
-    */
-
-    private static function normalize($text)
-    {
-        $text = strtoupper($text);
-
-        // rapikan spasi
-        $text = preg_replace('/[ \t]+/', ' ', $text);
-
-        // normalisasi simbol OCR
-        $text = str_replace([
-            'NIK ;',
-            'NIK .',
-            'NIK ,',
-            'NIK ; ',
-        ], 'NIK:', $text);
-
-        return trim($text);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | SAVE EXTRACTION
-    |--------------------------------------------------------------------------
-    */
-
-    private static function saveExtraction(
-        $ocr,
-        $field,
-        $value,
-        $confidence = 90
-    ) {
-
-        if (empty($value)) {
+        if (!$ocrData || !is_array($ocrData)) {
             return;
         }
 
-        $field = trim(strtolower($field));
-        
-        HasilExtraction::where(
-            'hasil_ocr_id',
-            $ocr->id
-        )
-        ->where(
-            'field_name',
-            $field
-        )
-        ->delete();
-        HasilExtraction::create([
-
-            'hasil_ocr_id' => $ocr->id,
-
-            'field_name' => $field,
-
-            'field_value' => trim($value),
-
-            'confidence' => $confidence,
-
-            'is_valid' => true
-
-        ]);
-    }
-
-   /*
-|--------------------------------------------------------------------------
-| NOMOR SURAT
-|--------------------------------------------------------------------------
-*/
-
-private static function extractNomorSurat($ocr, $text)
-{
-    preg_match(
-
-        '/470\/DKPS\-UPT\/TM\/\d{4}\/\d+/i',
-
-        $text,
-
-        $match
-
-    );
-
-    $value = $match[0] ?? null;
-
-    self::saveExtraction(
-
-        $ocr,
-        'nomor_surat',
-        $value,
-        $value ? 95 : 0
-
-    );
-}
-   /*
-|--------------------------------------------------------------------------
-| TANGGAL SURAT
-|--------------------------------------------------------------------------
-*/
-
-private static function extractTanggalSurat($ocr, $text)
-{
-    preg_match(
-
-        '/TALANG\s+MUANDAU[\s\.,]*([A-Z0-9]{2}\s*[-\/]\s*\d{2}\s*[-\/]\s*\d{4})/i',
-
-        $text,
-
-        $match
-
-    );
-
-    $value = $match[1] ?? null;
-
-    if ($value) {
-
-        $value = str_replace('OT', '07', $value);
-        $value = str_replace('O7', '07', $value);
-    }
-
-    self::saveExtraction(
-
-        $ocr,
-
-        'tanggal_surat',
-
-        $value,
-
-        85
-
-    );
-}
-
-    /*
-|--------------------------------------------------------------------------
-| NAMA BAYI
-|--------------------------------------------------------------------------
-*/
-
-private static function extractNamaBayi($ocr, $text)
-{
-    preg_match(
-
-        '/NAMA\s*[:\-]?\s*([A-Z\s\.]+)/i',
-
-        $text,
-
-        $match
-
-    );
-
-    $value = $match[1] ?? null;
-
-    if ($value) {
-
-        $value = trim($value);
-
-        // buang NIK jika ikut terbaca
-        $value = preg_replace(
-            '/\s+NIK.*$/i',
-            '',
-            $value
-        );
-    }
-
-    self::saveExtraction(
-
-        $ocr,
-
-        'nama_bayi',
-
-        $value,
-
-        90
-
-    );
-}
-    /*
-    |--------------------------------------------------------------------------
-    | JENIS KELAMIN
-    |--------------------------------------------------------------------------
-    */
-
-    private static function extractJenisKelamin($ocr, $text)
-    {
-        preg_match(
-
-            '/JENIS\s+KELAMIN\s*:?\s*(LAKI-LAKI|PEREMPUAN)/i',
-
-            $text,
-
-            $match
-
-        );
-
-        $value = $match[1] ?? null;
-
-        self::saveExtraction(
-
-            $ocr,
-
-            'jenis_kelamin',
-
-            $value,
-
-            90
-
-        );
-    }
-
-   private static function extractTempatLahir($ocr, $text)
-{
-    preg_match(
-
-        '/TEMPAT\/TG[L|I]\s+LAHIR\s*([A-Z\s\.]+?),/i',
-
-        $text,
-
-        $match
-
-    );
-
-    $value = $match[1] ?? null;
-
-    if ($value) {
-        $value = trim($value);
-    }
-
-    self::saveExtraction(
-
-        $ocr,
-
-        'tempat_lahir',
-
-        $value,
-
-        90
-
-    );
-}
-    /*
-    |--------------------------------------------------------------------------
-    | TANGGAL LAHIR
-    |--------------------------------------------------------------------------
-    */
-
-    private static function extractTanggalLahir($ocr, $text)
-    {
-        preg_match(
-
-            '/TEMPAT\/TG[L|I]\s+LAHIR.*?(\d{2}[-\/]\d{2}[-\/]\d{4})/i',
-
-            $text,
-
-            $match
-
-        );
-
-        $value = $match[1] ?? null;
-
-        self::saveExtraction(
-            $ocr,
-            'tanggal_lahir',
-            $value,
-            90
-        );
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | ANAK KE
-    |--------------------------------------------------------------------------
-    */
-
-      private static function extractAnakKe($ocr, $text)
-{
-    preg_match(
-
-        '/ANAK\s+KE\s*(.*)/i',
-
-        $text,
-
-        $match
-
-    );
-
-    $raw = $match[1] ?? null;
-
-    preg_match_all('/\d+/', $raw, $numbers);
-
-    $value = end($numbers[0]);
-
-    if ($value && $value > 10) {
-
-        $confidence = 40;
-
-    } else {
-
-        $confidence = 85;
-    }
-
-    self::saveExtraction(
-
-        $ocr,
-        'anak_ke',
-        $value,
-        $confidence
-
-    );
-}
-
-    /*
-    |--------------------------------------------------------------------------
-    | NAMA AYAH
-    |--------------------------------------------------------------------------
-    */
-
-    private static function extractNamaAyah($ocr, $text)
-    {
-        preg_match(
-
-            '/NAMA\s+AYAH\s*[:\-]?\s*([A-Z\s\.]+)/i',
-
-            $text,
-
-            $match
-
-        );
-
-        $value = $match[1] ?? null;
-
-        if ($value) {
-
-            $value = trim($value);
-
-            // buang NIK jika ikut terbaca
-            $value = preg_replace(
-                '/\s+NIK.*$/i',
-                '',
-                $value
-            );
-        }
-
-        self::saveExtraction(
-
-            $ocr,
-
-            'nama_ayah',
-
-            $value,
-
-            90
-
-        );
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | NAMA IBU
-    |--------------------------------------------------------------------------
-    */
-
-    private static function extractNamaIbu($ocr, $text)
-    {
-        preg_match(
-
-            '/NAMA\s+IBU\s*[:\-]?\s*([A-Z\s\.]+)/i',
-
-            $text,
-
-            $match
-
-        );
-
-        $value = $match[1] ?? null;
-
-        if ($value) {
-
-            $value = trim($value);
-
-            $value = preg_replace(
-                '/\s+NIK.*$/i',
-                '',
-                $value
-            );
-        }
-
-        self::saveExtraction(
-
-            $ocr,
-
-            'nama_ibu',
-
-            $value,
-
-            90
-
-        );
-    }
-
-    
-
-    /*
-    |--------------------------------------------------------------------------
-    | ALAMAT
-    |--------------------------------------------------------------------------
-    */
-
-    private static function extractAlamat($ocr, $text)
-    {
-        preg_match(
-
-            '/ALAMAT\s*[:\-]?\s*([^\n\r]+)/i',
-
-            $text,
-
-            $match
-
-        );
-
-        $value = $match[1] ?? null;
-
-        if ($value) {
-            $value = trim($value);
-        }
-
-        self::saveExtraction(
-
-            $ocr,
-
-            'alamat',
-
-            $value,
-
-            90
-
-        );
-    }
-
         /*
         |--------------------------------------------------------------------------
-        | KECAMATAN UPT
+        | HELPER AMBIL TEXT
         |--------------------------------------------------------------------------
         */
 
-        private static function extractKecamatanUpt($ocr, $text)
-        {
-            preg_match(
+        $getText = function ($index) use ($ocrData) {
 
-                '/KECAMATAN\s+([A-Z\s]+?)(?:\n|JL\.|RT|RW|TELEPON|$)/',
-
-                $text,
-
-                $match
-
+            return strtoupper(
+                trim(
+                    $ocrData[$index]['text']
+                    ?? ''
+                )
             );
+        };
 
-            $value = $match[1] ?? null;
+        $getScore = function ($index) use ($ocrData) {
 
-            self::saveExtraction(
-
-                $ocr,
-
-                'kecamatan_upt',
-
-                trim($value),
-
-                90
-
+            return round(
+                (
+                    $ocrData[$index]['score']
+                    ?? 0
+                ) * 100,
+                2
             );
-        }
-        /*
-        |--------------------------------------------------------------------------
-        | STATUS PERKAWINAN
-        |--------------------------------------------------------------------------
-        */
-
-        private static function extractStatusPerkawinan($ocr, $text)
-        {
-            preg_match(
-                '/STATUS\s+PERKAWINAN\s*:\s*([^\n\r]+)/i',
-                $text,
-                $match
-            );
-
-            $value = $match[1] ?? null;
-
-            self::saveExtraction(
-                $ocr,
-                'status_perkawinan',
-                $value,
-                90
-            );
-        }
+        };
 
         /*
         |--------------------------------------------------------------------------
-        | SEMUA NIK
+        | LOOP OCR
         |--------------------------------------------------------------------------
         */
 
-       private static function extractNikBayi($ocr, $text)
-{
-    preg_match(
+        foreach ($ocrData as $i => $item) {
 
-        '/NIK\s*[:\-3]?\s*(\d{16})/i',
+            $text  = $getText($i);
+            $score = $getScore($i);
 
-        $text,
+            /*
+            |--------------------------------------------------------------------------
+            | NOMOR SURAT
+            |--------------------------------------------------------------------------
+            */
 
-        $match
+            if ($text == 'NOMOR') {
 
-    );
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
 
-    $value = $match[1] ?? null;
+                HasilExtraction::create([
 
-    self::saveExtraction(
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'nomor_surat',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
 
-        $ocr,
-        'nik_bayi',
-        $value,
-        $value ? 90 : 0
+                ]);
+            }
 
-    );
-}
+            /*
+            |--------------------------------------------------------------------------
+            | TANGGAL SURAT
+            |--------------------------------------------------------------------------
+            */
 
-private static function extractNikAyah($ocr, $text)
-{
-    preg_match(
+            if (str_contains($text, 'TALANG MUANDAU')) {
 
-        '/NAMA\s+AYAH.*?NIK\s*[:\-]?\s*(\d{16})/is',
+                preg_match(
+                    '/\d{2}\s*-\s*\d{2}\s*-\s*\d{4}/',
+                    $text,
+                    $match
+                );
 
-        $text,
+                if (isset($match[0])) {
 
-        $match
+                    HasilExtraction::create([
 
-    );
+                        'hasil_ocr_id' => $hasilOcr->id,
+                        'field_name'   => 'tanggal_surat',
+                        'field_value'  => $match[0],
+                        'confidence'   => $score,
+                        'is_valid'     => 1
 
-    $value = $match[1] ?? null;
+                    ]);
+                }
+            }
 
-    self::saveExtraction(
+            /*
+            |--------------------------------------------------------------------------
+            | NAMA BAYI
+            |--------------------------------------------------------------------------
+            */
 
-        $ocr,
-        'nik_ayah',
-        $value,
-        $value ? 95 : 0
+            if ($text == 'NAMA') {
 
-    );
-}
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
 
-        private static function extractNikIbu($ocr, $text)
-        {
-            preg_match(
-                '/NAMA\s+IBU.*?(\d{16})/is',
-                $text,
-                $match
-            );
+                HasilExtraction::create([
 
-            $value = $match[1] ?? null;
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'nama_bayi',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
 
-            self::saveExtraction(
-                $ocr,
-                'nik_ibu',
-                $value,
-                95
-            );
+                ]);
+            }
+
+
+            /*nik semua sama, jadi harus dicek nama sebelumnya untuk bedain nik bayi, ayah, ibu 
+            |--------------------------------------------------------------------------
+            */
+            if ($text == 'NIK') {
+
+            $prev1 = $getText($i - 1);
+            $prev2 = $getText($i - 2);
+
+            /*
+            |--------------------------------------------------------------------------
+            | NIK BAYI
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+
+                (
+                    str_contains($prev1, 'NAMA')
+                    ||
+                    str_contains($prev2, 'NAMA')
+                )
+
+                &&
+
+                !str_contains($prev1, 'AYAH')
+                &&
+
+                !str_contains($prev2, 'AYAH')
+
+                &&
+
+                !str_contains($prev1, 'IBU')
+
+                &&
+
+                !str_contains($prev2, 'IBU')
+
+            ) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                // validasi NIK 16 digit
+                if (preg_match('/^[0-9]{16}$/', $value)) {
+
+                    HasilExtraction::create([
+
+                        'hasil_ocr_id' => $hasilOcr->id,
+                        'field_name'   => 'nik_bayi',
+                        'field_value'  => $value,
+                        'confidence'   => $getScore($i + 1),
+                        'is_valid'     => 1
+
+                    ]);
+                }
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | NIK AYAH
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                str_contains($prev1, 'NAMA AYAH')
+                ||
+                str_contains($prev2, 'NAMA AYAH')
+            ) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'nik_ayah',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | NIK IBU
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                str_contains($prev1, 'NAMA IBU')
+                ||
+                str_contains($prev2, 'NAMA IBU')
+            ) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'nik_ibu',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
+        }
+
+            
+            /*
+            |--------------------------------------------------------------------------
+            | JENIS KELAMIN
+            |--------------------------------------------------------------------------
+            */
+
+            if (str_contains($text, 'JENIS KELAMIN')) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'jenis_kelamin',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | TEMPAT TANGGAL LAHIR
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                str_contains($text, 'TEMPAT/TGL')
+                ||
+                str_contains($text, 'TEMPAT/TANGGAL')
+            ) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                $value = str_replace(
+                    'BENGAKALIS',
+                    'BENGKALIS',
+                    $value
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'tempat_tgl_lahir',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | ANAK KE
+            |--------------------------------------------------------------------------
+            */
+
+            if (str_contains($text, 'ANAK KE')) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 2)
+                    )
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'anak_ke',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 2),
+                    'is_valid'     => 1
+
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | NAMA AYAH
+            |--------------------------------------------------------------------------
+            */
+
+            if (str_contains($text, 'NAMA AYAH')) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'nama_ayah',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
+
+           
+            /*
+            |--------------------------------------------------------------------------
+            | NAMA IBU
+            |--------------------------------------------------------------------------
+            */
+
+            if (str_contains($text, 'NAMA IBU')) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'nama_ibu',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
+
+            
+            /*
+            |--------------------------------------------------------------------------
+            | STATUS PERKAWINAN
+            |--------------------------------------------------------------------------
+            */
+
+            if (str_contains($text, 'STATUS PERKAWINAN')) {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'status_perkawinan',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | ALAMAT
+            |--------------------------------------------------------------------------
+            */
+
+            if ($text == 'ALAMAT') {
+
+                $value = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i + 1)
+                    )
+                );
+
+                $value = str_replace(
+                    'KML',
+                    'KM.',
+                    $value
+                );
+
+                HasilExtraction::create([
+
+                    'hasil_ocr_id' => $hasilOcr->id,
+                    'field_name'   => 'alamat',
+                    'field_value'  => $value,
+                    'confidence'   => $getScore($i + 1),
+                    'is_valid'     => 1
+
+                ]);
+            }
         }
     }
+}

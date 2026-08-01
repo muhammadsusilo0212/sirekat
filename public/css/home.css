@@ -1,0 +1,226 @@
+:root{
+    --primary:#0F4C81;
+    --secondary:#1E9E6A;
+    --accent:#FFC107;
+    --light:#F4F7FA;
+    --dark:#0B1F3A;
+}
+
+body{
+    font-family:'Segoe UI',sans-serif;
+    background:var(--light);
+    overflow-x:hidden;
+}
+
+/* NAVBAR */
+.navbar{
+    background:rgba(15,76,129,.95);
+    backdrop-filter:blur(10px);
+}
+
+.navbar-brand{
+    font-size:28px;
+    font-weight:700;
+}
+
+.nav-link{
+    color:white !important;
+    margin-left:10px;
+}
+
+.nav-link:hover{
+    color:#FFC107 !important;
+}
+
+/* HERO */
+
+.hero{
+    min-height:100vh;
+
+    background:
+    linear-gradient(
+        rgba(15,76,129,.88),
+        rgba(30,158,106,.75)
+    ),
+    url('/images/banner-disdukcapil.jpg');
+
+    background-size:cover;
+    background-position:center;
+
+    display:flex;
+    align-items:center;
+}
+
+.hero h1{
+    font-size:70px;
+    font-weight:800;
+}
+
+.hero h3{
+    font-size:36px;
+    font-weight:600;
+}
+
+.hero p{
+    font-size:20px;
+    line-height:1.8;
+}
+
+.hero-image{
+    width:100%;
+    animation:float 4s ease-in-out infinite;
+}
+
+@keyframes float{
+
+    0%{
+        transform:translateY(0px);
+    }
+
+    50%{
+        transform:translateY(-15px);
+    }
+
+    100%{
+        transform:translateY(0px);
+    }
+}
+
+.btn-main{
+
+    background:var(--accent);
+    border:none;
+    color:black;
+    font-weight:bold;
+    padding:15px 30px;
+    border-radius:50px;
+}
+
+.btn-main:hover{
+    background:#ffd54f;
+}
+
+/* SECTION */
+
+.section-title{
+    font-size:42px;
+    font-weight:700;
+    color:var(--primary);
+}
+
+.section-subtitle{
+    color:#666;
+}
+
+/* CARD FITUR */
+
+.feature-card{
+
+    background:white;
+    border:none;
+
+    border-radius:20px;
+
+    padding:40px;
+
+    text-align:center;
+
+    transition:.3s;
+
+    box-shadow:
+    0 10px 30px rgba(0,0,0,.08);
+}
+
+.feature-card:hover{
+
+    transform:translateY(-10px);
+
+    box-shadow:
+    0 15px 35px rgba(0,0,0,.15);
+}
+
+.feature-icon{
+
+    width:90px;
+    height:90px;
+
+    background:#e8f5e9;
+
+    border-radius:50%;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    margin:auto;
+}
+
+.feature-icon i{
+
+    font-size:40px;
+    color:var(--secondary);
+}
+
+/* STATISTIK */
+
+.stats{
+
+    background:white;
+    border-radius:20px;
+
+    padding:40px;
+
+    margin-top:-80px;
+
+    position:relative;
+    z-index:10;
+
+    box-shadow:
+    0 10px 40px rgba(0,0,0,.08);
+}
+
+.stat-number{
+
+    font-size:40px;
+    font-weight:700;
+    color:var(--secondary);
+}
+
+/* ALUR */
+
+.alur-box{
+
+    background:white;
+
+    border-radius:15px;
+
+    padding:25px;
+
+    box-shadow:
+    0 5px 20px rgba(0,0,0,.08);
+}
+
+/* GALERI */
+
+.gallery img{
+
+    border-radius:20px;
+
+    transition:.4s;
+}
+
+.gallery img:hover{
+
+    transform:scale(1.05);
+}
+
+/* FOOTER */
+
+.footer{
+
+    background:var(--dark);
+
+    color:white;
+
+    padding:60px 0;
+}

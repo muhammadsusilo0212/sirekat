@@ -3,7 +3,6 @@
 namespace App\Services\Ocr;
 
 use App\Models\HasilExtraction;
-use App\Models\KkAnggota;
 
 class KkParser
 {
@@ -11,11 +10,38 @@ class KkParser
     {
         /*
         |--------------------------------------------------------------------------
-        | CLEAN TEXT
+        | DECODE JSON OCR
         |--------------------------------------------------------------------------
         */
 
-        $cleanText = strtoupper($text);
+        $data = json_decode($ocr->hasil_text, true);
+
+        if (!$data) {
+            return;
+        }
+
+        $lines = [];
+
+        foreach ($data as $item) {
+
+            $ocrText = $item['text']
+                ?? $item['TEXT']
+                ?? '';
+
+            $ocrScore = $item['score']
+                ?? $item['SCORE']
+                ?? 0;
+
+            if (!empty(trim($ocrText))) {
+
+                $lines[] = [
+                    'text'  => strtoupper(trim($ocrText)),
+                    'score' => $ocrScore
+                ];
+            }
+        }
+
+        $texts = array_column($lines, 'text');
 
         /*
         |--------------------------------------------------------------------------
@@ -23,66 +49,40 @@ class KkParser
         |--------------------------------------------------------------------------
         */
 
-        preg_match(
+        foreach ($texts as $text) {
 
-            '/\b\d{16}\b/',
+            if (preg_match('/^\d{16}$/', $text)) {
 
-            $cleanText,
+                self::saveField(
+                    $ocr,
+                    'nomor_kk',
+                    $text
+                );
 
-            $matchNomorKk
-
-        );
-
-        if(isset($matchNomorKk[0])){
-
-            HasilExtraction::create([
-
-                'hasil_ocr_id' => $ocr->id,
-
-                'field_name' => 'nomor_kk',
-
-                'field_value' => $matchNomorKk[0],
-
-                'confidence' => 95,
-
-                'is_valid' => true
-
-            ]);
-
+                break;
+            }
         }
 
         /*
         |--------------------------------------------------------------------------
-        | NAMA KEPALA KELUARGA
+        | KEPALA KELUARGA
         |--------------------------------------------------------------------------
         */
 
-        preg_match(
+        foreach ($texts as $index => $text) {
 
-            '/NAMA\s+KEPALA\s+KELUARGA\s*[:\-]?\s*(.+)/i',
+            if (str_contains($text, 'NAMA KEPALA KELUARGA')) {
 
-            $text,
+                $nama = $texts[$index + 1] ?? null;
 
-            $matchNamaKk
+                self::saveField(
+                    $ocr,
+                    'kepala_keluarga',
+                    $nama
+                );
 
-        );
-
-        if(isset($matchNamaKk[1])){
-
-            HasilExtraction::create([
-
-                'hasil_ocr_id' => $ocr->id,
-
-                'field_name' => 'nama_kepala_keluarga',
-
-                'field_value' => trim($matchNamaKk[1]),
-
-                'confidence' => 90,
-
-                'is_valid' => true
-
-            ]);
-
+                break;
+            }
         }
 
         /*
@@ -91,221 +91,89 @@ class KkParser
         |--------------------------------------------------------------------------
         */
 
-        preg_match(
+        foreach ($texts as $index => $text) {
 
-            '/ALAMAT\s*[:\-]?\s*(.+)/i',
+            if ($text === 'ALAMAT') {
 
-            $text,
+                $alamat = $texts[$index + 1] ?? null;
 
-            $matchAlamat
-
-        );
-
-        if(isset($matchAlamat[1])){
-
-            HasilExtraction::create([
-
-                'hasil_ocr_id' => $ocr->id,
-
-                'field_name' => 'alamat',
-
-                'field_value' => trim($matchAlamat[1]),
-
-                'confidence' => 85,
-
-                'is_valid' => true
-
-            ]);
-
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | STATUS PERKAWINAN
-        |--------------------------------------------------------------------------
-        */
-
-        preg_match(
-
-            '/\b(
-
-            KAWIN\s+TERCATAT|
-
-            KAWIN\s+BELUM\s+TERCATAT|
-
-            KAWIN\s+TIDAK\s+TERCATAT|
-
-            BELUM\s+KAWIN|
-
-            CERAI\s+HIDUP\s+TERCATAT|
-
-            CERAI\s+HIDUP|
-
-            CERAI\s+MATI\s+TERCATAT|
-
-            CERAI\s+MATI
-
-            )\b/ix',
-
-            $cleanText,
-
-            $matchStatus
-
-        );
-
-        if(isset($matchStatus[0])){
-
-            HasilExtraction::create([
-
-                'hasil_ocr_id' => $ocr->id,
-
-                'field_name' => 'status_perkawinan',
-
-                'field_value' => trim($matchStatus[0]),
-
-                'confidence' => 80,
-
-                'is_valid' => true
-
-            ]);
-
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | KK TABLE PARSER
-        |--------------------------------------------------------------------------
-        */
-
-        $lines = preg_split(
-
-            '/\r\n|\r|\n/',
-
-            $text
-
-        );
-
-        $namaAyah = null;
-
-        $namaIbu = null;
-
-        foreach($lines as $line){
-
-            $line = trim(
-                preg_replace(
-                    '/\s+/',
-                    ' ',
-                    $line
-                )
-            );
-
-            if(strlen($line) < 20){
-
-                continue;
-
-            }
-
-            preg_match(
-
-                '/\b\d{16}\b/',
-
-                $line,
-
-                $nikMatch
-
-            );
-
-            if(isset($nikMatch[0])){
-
-                $nik = $nikMatch[0];
-
-                $parts = explode($nik, $line);
-
-                $nama = trim(
-
-                    preg_replace(
-
-                        '/^\d+\s*/',
-
-                        '',
-
-                        $parts[0]
-
-                    )
-
+                self::saveField(
+                    $ocr,
+                    'alamat',
+                    $alamat
                 );
 
-                $statusHubungan = null;
-
-                if(
-                    str_contains(
-                        strtoupper($line),
-                        'KEPALA KELUARGA'
-                    )
-                ){
-
-                    $statusHubungan =
-                        'KEPALA KELUARGA';
-
-                    $namaAyah = $nama;
-
-                }
-
-                elseif(
-                    str_contains(
-                        strtoupper($line),
-                        'ISTRI'
-                    )
-                ){
-
-                    $statusHubungan =
-                        'ISTRI';
-
-                    $namaIbu = $nama;
-
-                }
-
-                elseif(
-                    str_contains(
-                        strtoupper($line),
-                        'ANAK'
-                    )
-                ){
-
-                    $statusHubungan =
-                        'ANAK';
-
-                }
-
-                /*
-                |--------------------------------------------------------------------------
-                | SIMPAN ANGGOTA
-                |--------------------------------------------------------------------------
-                */
-
-                KkAnggota::create([
-
-                    'hasil_ocr_id' => $ocr->id,
-
-                    'nama' => $nama,
-
-                    'nik' => $nik,
-
-                    'status_hubungan' => $statusHubungan,
-
-                    'ayah' => $namaAyah,
-
-                    'ibu' => $namaIbu,
-
-                    'confidence' => 85,
-
-                    'is_valid' => true
-
-                ]);
-
+                break;
             }
-
         }
 
+        /*
+        |--------------------------------------------------------------------------
+        | ANGGOTA KELUARGA
+        |--------------------------------------------------------------------------
+        */
+
+        $anggotaIndex = 1;
+
+        foreach ($texts as $index => $text) {
+
+            if (!preg_match('/^\d{16}$/', $text)) {
+                continue;
+            }
+
+            self::saveField(
+                $ocr,
+                'anggota_' . $anggotaIndex . '_nik',
+                $text
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Nama biasanya setelah NIK
+            |--------------------------------------------------------------------------
+            */
+
+            $nama = $texts[$index + 1] ?? null;
+
+            if (
+                $nama &&
+                preg_match('/^[A-Z\s\.\']+$/', $nama)
+            ) {
+
+                self::saveField(
+                    $ocr,
+                    'anggota_' . $anggotaIndex . '_nama',
+                    $nama
+                );
+            }
+
+            $anggotaIndex++;
+        }
+    }
+
+    private static function saveField(
+        $ocr,
+        $fieldName,
+        $fieldValue,
+        $confidence = 95
+    ) {
+
+        if (empty(trim((string) $fieldValue))) {
+            return;
+        }
+
+        HasilExtraction::updateOrCreate(
+
+            [
+                'hasil_ocr_id' => $ocr->id,
+                'field_name'   => $fieldName
+            ],
+
+            [
+                'field_value' => trim($fieldValue),
+                'confidence' => $confidence,
+                'is_valid' => true
+            ]
+        );
     }
 }
