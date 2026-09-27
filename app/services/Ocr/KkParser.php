@@ -16,32 +16,39 @@ class KkParser
 
         $data = json_decode($ocr->hasil_text, true);
 
-        if (!$data) {
+        if (!$data || !is_array($data)) {
             return;
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | SIAPKAN DATA OCR
+        |--------------------------------------------------------------------------
+        */
 
         $lines = [];
 
         foreach ($data as $item) {
 
-            $ocrText = $item['text']
+            $value = trim(
+                $item['text']
                 ?? $item['TEXT']
-                ?? '';
+                ?? ''
+            );
 
-            $ocrScore = $item['score']
+            $score = $item['score']
                 ?? $item['SCORE']
                 ?? 0;
 
-            if (!empty(trim($ocrText))) {
-
-                $lines[] = [
-                    'text'  => strtoupper(trim($ocrText)),
-                    'score' => $ocrScore
-                ];
+            if ($value === '') {
+                continue;
             }
-        }
 
-        $texts = array_column($lines, 'text');
+            $lines[] = [
+                'text' => strtoupper($value),
+                'score' => (float) $score
+            ];
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -49,14 +56,17 @@ class KkParser
         |--------------------------------------------------------------------------
         */
 
-        foreach ($texts as $text) {
+        foreach ($lines as $line) {
 
-            if (preg_match('/^\d{16}$/', $text)) {
+            $value = preg_replace('/\D/', '', $line['text']);
+
+            if (preg_match('/^\d{16}$/', $value)) {
 
                 self::saveField(
                     $ocr,
                     'nomor_kk',
-                    $text
+                    $value,
+                    $line['score']
                 );
 
                 break;
@@ -65,21 +75,67 @@ class KkParser
 
         /*
         |--------------------------------------------------------------------------
-        | KEPALA KELUARGA
+        | DESA / KELURAHAN
         |--------------------------------------------------------------------------
         */
 
-        foreach ($texts as $index => $text) {
+        foreach ($lines as $index => $line) {
 
-            if (str_contains($text, 'NAMA KEPALA KELUARGA')) {
+            $label = self::normalize($line['text']);
 
-                $nama = $texts[$index + 1] ?? null;
+            if (
+                str_contains($label, 'DESAKELURAHAN') ||
+                str_contains($label, 'DESAKOTURAHAN')
+            ) {
 
-                self::saveField(
-                    $ocr,
-                    'kepala_keluarga',
-                    $nama
+                $result = self::getNextValue(
+                    $lines,
+                    $index
                 );
+
+                if ($result) {
+
+                    self::saveField(
+                        $ocr,
+                        'desa_kelurahan',
+                        $result['text'],
+                        $result['score']
+                    );
+                }
+
+                break;
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | KECAMATAN
+        |--------------------------------------------------------------------------
+        */
+
+        foreach ($lines as $index => $line) {
+
+            $label = self::normalize($line['text']);
+
+            if (
+                str_contains($label, 'KECAMATAN') ||
+                str_contains($label, 'KCEMGTENT')
+            ) {
+
+                $result = self::getNextValue(
+                    $lines,
+                    $index
+                );
+
+                if ($result) {
+
+                    self::saveField(
+                        $ocr,
+                        'kecamatan',
+                        $result['text'],
+                        $result['score']
+                    );
+                }
 
                 break;
             }
@@ -91,84 +147,168 @@ class KkParser
         |--------------------------------------------------------------------------
         */
 
-        foreach ($texts as $index => $text) {
+        foreach ($lines as $index => $line) {
 
-            if ($text === 'ALAMAT') {
+            $label = self::normalize($line['text']);
 
-                $alamat = $texts[$index + 1] ?? null;
+            if (
+                $label === 'ALAMAT' ||
+                $label === 'ALARUT'
+            ) {
 
-                self::saveField(
-                    $ocr,
-                    'alamat',
-                    $alamat
+                $result = self::getNextValue(
+                    $lines,
+                    $index
                 );
+
+                if ($result) {
+
+                    self::saveField(
+                        $ocr,
+                        'alamat',
+                        $result['text'],
+                        $result['score']
+                    );
+                }
 
                 break;
             }
         }
+    }
 
+    /*
+    |--------------------------------------------------------------------------
+    | AMBIL NILAI SETELAH LABEL
+    |--------------------------------------------------------------------------
+    */
+
+    private static function getNextValue($lines, $index)
+    {
         /*
-        |--------------------------------------------------------------------------
-        | ANGGOTA KELUARGA
-        |--------------------------------------------------------------------------
+        | Contoh OCR:
+        |
+        | DesaKoturahan
+        | :TASIK TEBING SERA
+        |
+        | atau:
+        |
+        | Kecamatan
+        | : TALANG MUANDAU
         */
 
-        $anggotaIndex = 1;
+        $current = $lines[$index];
 
-        foreach ($texts as $index => $text) {
+        if (str_contains($current['text'], ':')) {
 
-            if (!preg_match('/^\d{16}$/', $text)) {
-                continue;
-            }
-
-            self::saveField(
-                $ocr,
-                'anggota_' . $anggotaIndex . '_nik',
-                $text
+            $parts = explode(
+                ':',
+                $current['text'],
+                2
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | Nama biasanya setelah NIK
-            |--------------------------------------------------------------------------
-            */
+            $value = trim($parts[1]);
 
-            $nama = $texts[$index + 1] ?? null;
+            if ($value !== '') {
 
-            if (
-                $nama &&
-                preg_match('/^[A-Z\s\.\']+$/', $nama)
-            ) {
-
-                self::saveField(
-                    $ocr,
-                    'anggota_' . $anggotaIndex . '_nama',
-                    $nama
-                );
+                return [
+                    'text' => $value,
+                    'score' => $current['score']
+                ];
             }
-
-            $anggotaIndex++;
         }
+
+        $next = $lines[$index + 1] ?? null;
+
+        if (!$next) {
+            return null;
+        }
+
+        $value = trim(
+            str_replace(':', '', $next['text'])
+        );
+
+        if ($value === '') {
+            return null;
+        }
+
+        return [
+            'text' => $value,
+            'score' => $next['score']
+        ];
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | NORMALISASI LABEL OCR
+    |--------------------------------------------------------------------------
+    */
+
+    private static function normalize($value)
+    {
+        $value = strtoupper(trim($value));
+
+        $value = str_replace(
+            [
+                'DESAKOTURAHAN',
+                'DESA KOTURAHAN',
+                'KXCEMGTENT'
+            ],
+            [
+                'DESAKELURAHAN',
+                'DESAKELURAHAN',
+                'KECAMATAN'
+            ],
+            $value
+        );
+
+        $value = preg_replace(
+            '/\s+/',
+            '',
+            $value
+        );
+
+        return $value;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SIMPAN HASIL OCR
+    |--------------------------------------------------------------------------
+    */
 
     private static function saveField(
         $ocr,
         $fieldName,
         $fieldValue,
-        $confidence = 95
+        $confidence
     ) {
 
         if (empty(trim((string) $fieldValue))) {
             return;
         }
 
-        HasilExtraction::updateOrCreate(
+        /*
+        | OCR score:
+        | 0.95 → 95
+        | 0.98 → 98
+        */
 
+        $confidence = (float) $confidence;
+
+        if ($confidence <= 1) {
+            $confidence *= 100;
+        }
+
+        $confidence = round(
+            $confidence,
+            2
+        );
+
+        HasilExtraction::updateOrCreate(
             [
                 'hasil_ocr_id' => $ocr->id,
-                'field_name'   => $fieldName
+                'field_name' => $fieldName
             ],
-
             [
                 'field_value' => trim($fieldValue),
                 'confidence' => $confidence,

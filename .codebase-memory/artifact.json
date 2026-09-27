@@ -1,0 +1,11 @@
+{
+    "schema_version": 2,
+    "commit": "481b59d0cf4c87c1f5e42c555a88368b685280d5",
+    "indexed_at": "2026-08-08T09:21:03Z",
+    "project": "C-laragon-www-sirekat",
+    "nodes": 3529,
+    "edges": 10309,
+    "original_size": 8388608,
+    "compressed_size": 1421095,
+    "compression_level": 9
+}

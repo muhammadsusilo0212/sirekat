@@ -12,7 +12,9 @@ use App\Services\Ocr\TextNormalizer;
 use App\Services\Ocr\KkParser;
 use App\Services\Ocr\SuratPengantarParser;
 use App\Services\LevenshteinService;
+use App\Services\ValidationService;
 class DinasPengajuanController extends Controller
+
 {
     /**
      * List pengajuan masuk dinas
@@ -409,8 +411,6 @@ class DinasPengajuanController extends Controller
             }
 
 
-                     
-
             /*
             |--------------------------------------------------------------------------
             | UPDATE STATUS
@@ -500,192 +500,42 @@ class DinasPengajuanController extends Controller
         );
     }
 
-    /**
-         * Detail pengajuan dinas
-         */
-       public function show($id)
-        {
-            $pengajuan = Pengajuan::with([
-                'dokumen.hasilOcr.extraction',
-                'creator'
-            ])->findOrFail($id);
+        public function show($id)
+    {
+        /*
+        |--------------------------------------------------------------------------
+        | Ambil data pengajuan beserta relasinya
+        |--------------------------------------------------------------------------
+        */
+        $pengajuan = Pengajuan::with([
+            'dokumen.hasilOcr.extraction',
+            'creator'
+        ])->findOrFail($id);
 
-            $hasilExtraction = [];
+        /*
+        |--------------------------------------------------------------------------
+        | Validasi Surat Pengantar
+        |--------------------------------------------------------------------------
+        |
+        | Seluruh proses perbandingan data operator dengan hasil OCR
+        | dilakukan oleh ValidationService.
+        |
+        */
+        $validasi = ValidationService::suratPengantar($pengajuan);
 
-            foreach ($pengajuan->dokumen as $dokumen) {
 
-                // Ambil hasil OCR terbaru
-                $hasilOcr = $dokumen->hasilOcr->first();
-
-                if (!$hasilOcr) {
-                    continue;
-                }
-
-                foreach ($hasilOcr->extraction as $item) {
-               
-                    $hasilExtraction[$item->field_name] = $item->field_value;
-                   
-                }
-            }
-
-            // mapping field pengajuan dan hasil OCR
-            $mapping = [
-
-                'Nama Bayi' => [
-                    'pengajuan' => 'nama',
-                    'ocr' => 'nama_bayi',
-                ],
-
-                'NIK Bayi' => [
-                    'pengajuan' => 'nik',
-                    'ocr' => 'nik_bayi',
-                ],
-
-                'Jenis Kelamin' => [
-                    'pengajuan' => 'jenis_kelamin',
-                    'ocr' => 'jenis_kelamin',
-                ],
-
-                'Tempat / Tanggal Lahir' => [
-                    'pengajuan' => 'tempat_tanggal_lahir',
-                    'ocr' => 'tempat_tgl_lahir',
-                ],
-
-                'Anak Ke' => [
-                    'pengajuan' => 'anak_ke',
-                    'ocr' => 'anak_ke',
-                ],
-
-                'Nama Ayah' => [
-                    'pengajuan' => 'nama_ayah',
-                    'ocr' => 'nama_ayah',
-                ],
-
-                'NIK Ayah' => [
-                    'pengajuan' => 'nik_ayah',
-                    'ocr' => 'nik_ayah',
-                ],
-
-                'Nama Ibu' => [
-                    'pengajuan' => 'nama_ibu',
-                    'ocr' => 'nama_ibu',
-                ],
-
-                'NIK Ibu' => [
-                    'pengajuan' => 'nik_ibu',
-                    'ocr' => 'nik_ibu',
-                ],
-
-                'Alamat' => [
-                    'pengajuan' => 'alamat',
-                    'ocr' => 'alamat',
-                ],
-
-            ];
-
-            // validasi menggunakan Levenshtein 
-            $validasi = [];
-
-            /*
-            |--------------------------------------------------------------------------
-            | Format Data Operator Menyesuaikan Format Dokumen
-            |--------------------------------------------------------------------------
-            |
-            | Menyesuaikan format data operator dengan format dokumen
-            | Surat Pengantar sebelum dilakukan validasi.
-            |
-            */
-
-            $dataOperator = [
-
-                'nama' => $pengajuan->nama,
-
-                'nik' => $pengajuan->nik,
-
-                'jenis_kelamin' => $pengajuan->jenis_kelamin,
-
-                'tempat_tanggal_lahir' =>
-                    $pengajuan->tempat_lahir .
-                    ', ' .
-                    \Carbon\Carbon::parse($pengajuan->tanggal_lahir)
-                        ->format('d-m-Y'),
-
-                'anak_ke' => $pengajuan->anak_ke,
-
-                'nama_ayah' => $pengajuan->nama_ayah,
-
-                'nik_ayah' => $pengajuan->nik_ayah,
-
-                'nama_ibu' => $pengajuan->nama_ibu,
-
-                'nik_ibu' => $pengajuan->nik_ibu,
-
-                'alamat' => $pengajuan->alamat,
-
-            ];
-
-            /*
-            |--------------------------------------------------------------------------
-            | Format Data Operator Menyesuaikan Format Dokumen
-            |--------------------------------------------------------------------------
-            |
-            | Menyesuaikan format data operator dengan format dokumen
-            | Surat Pengantar sebelum dilakukan validasi.
-            |
-            */
-
-            // lakukan validasi
-            foreach ($mapping as $label => $field) {
-
-                
-                /*
-                |--------------------------------------------------------------------------
-                | Mengambil nilai data operator yang telah diformat yang akan di bandingkan dengan hasil OCR.
-                |--------------------------------------------------------------------------
-                |
-                | Data operator tidak lagi langsung diambil dari tabel pengajuan,
-                | tetapi menggunakan array $dataOperator agar formatnya sama
-                | dengan dokumen hasil OCR.
-                |
-                */
-
-                $operator = $dataOperator[$field['pengajuan']] ?? '';
-                
-
-                // Ambil nilai hasil OCR
-                $ocr = $hasilExtraction[$field['ocr']] ?? '';
-
-                // Hitung similarity menggunakan Levenshtein Distance
-                $validasi[] = [
-
-                    'label' => $label,
-
-                    'operator' => $operator,
-
-                    'ocr' => $ocr,
-
-                    'similarity' => LevenshteinService::similarity(
-                        $operator,
-                        $ocr
-                    ),
-
-                ];
-
-            }
-             /*
-            |--------------------------------------------------------------------------
-            | RETURN VIEW
-            |--------------------------------------------------------------------------
-            */
-
-            return view(
-                'dinas.pengajuan.show',
-               compact(
-                    'pengajuan',
-                    'hasilExtraction',
-                    'validasi'
-                )
-            );
-        }
+        /*
+        |--------------------------------------------------------------------------
+        | Tampilkan ke halaman detail
+        |--------------------------------------------------------------------------
+        */
+        return view(
+            'dinas.pengajuan.show',
+            compact(
+                'pengajuan',
+                'validasi'
+            )
+        );
+    }
         
 }

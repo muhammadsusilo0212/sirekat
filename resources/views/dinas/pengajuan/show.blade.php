@@ -407,21 +407,17 @@
 
                 <!--
                 |--------------------------------------------------------------------------
-                | HASIL VALIDASI SURAT PENGANTAR
+                | HASIL VALIDASI DATA IDENTITAS
                 |--------------------------------------------------------------------------
-                |
-                | Menampilkan hasil perbandingan antara data input operator
-                | dengan hasil ekstraksi OCR Surat Pengantar menggunakan
-                | algoritma Levenshtein Distance.
-                |
-                -->
+                -->.
+                
 
                 <div class="card mt-3">
 
                     <div class="card-header bg-success text-white">
 
                         <strong>
-                            Hasil Validasi Surat Pengantar
+                            Hasil Validasi Data Identitas
                         </strong>
 
                     </div>
@@ -440,10 +436,13 @@
 
                                         <th width="30%">Input Operator</th>
 
-                                        <th width="30%">Hasil OCR</th>
+                                        <th width="30%">Hasil OCR (Surat Pengantar)</th>
 
                                         <th width="20%" class="text-center">
                                             Similarity
+                                        </th>
+                                        <th width="15%" class="text-center">
+                                            Confidence
                                         </th>
 
                                     </tr>
@@ -452,31 +451,105 @@
 
                                 <tbody>
 
-                                @foreach($validasi as $item)
+                                @foreach($validasi['identitas'] as $item)
 
                                     <tr>
 
-                                        <td>
+                                        <td>{{ $item['label'] }}</td>
 
-                                            {{ $item['label'] }}
+                                        <td>{{ $item['operator'] }}</td>
 
-                                        </td>
-
-                                        <td>
-
-                                            {{ $item['operator'] }}
-
-                                        </td>
-
-                                        <td>
-
-                                            {{ $item['ocr'] }}
-
-                                        </td>
+                                        <td>{{ $item['ocr'] }}</td>
 
                                         <td class="text-center">
 
                                             {{ $item['similarity'] }} %
+
+                                        </td>
+                                        <td class="text-center">
+
+                                            {{ $item['confidence'] }} %
+
+                                        </td>
+
+                                    </tr>
+
+                                @endforeach
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!--
+                |--------------------------------------------------------------------------
+                | HASIL VALIDASI DATA ADMINISTRASI
+                |--------------------------------------------------------------------------
+                -->
+
+                <div class="card mt-3">
+
+                    <div class="card-header bg-primary text-white">
+
+                        <strong>
+                            Hasil Validasi Data Administrasi
+                        </strong>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        <div class="table-responsive">
+
+                            <table class="table table-bordered table-striped">
+
+                                <thead class="table-primary">
+
+                                    <tr>
+
+                                        <th width="20%">Field</th>
+
+                                        <th width="30%">Input Operator</th>
+
+                                        <th width="30%">Hasil OCR (Surat Pengantar)</th>
+
+                                        <th width="20%" class="text-center">
+                                            Similarity
+                                        </th>
+                                        <th width="15%" class="text-center">
+                                            Confidence
+                                        </th>
+
+                                    </tr>
+
+                                </thead>
+
+                                <tbody>
+
+                                @foreach($validasi['administrasi'] as $item)
+
+                                    <tr>
+
+                                        <td>{{ $item['label'] }}</td>
+
+                                        <td>{{ $item['operator'] }}</td>
+
+                                        <td>{{ $item['ocr'] }}</td>
+
+                                        <td class="text-center">
+
+                                            {{ $item['similarity'] }} %
+
+                                        </td>
+                                        <td class="text-center">
+
+                                            {{ $item['confidence'] }} %
 
                                         </td>
 

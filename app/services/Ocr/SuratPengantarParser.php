@@ -58,6 +58,36 @@ class SuratPengantarParser
             $text  = $getText($i);
             $score = $getScore($i);
 
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | KECAMATAN
+            |--------------------------------------------------------------------------
+            */
+
+            if (str_starts_with($text, 'KECAMATAN')) {
+
+                $kecamatan = trim(
+                    preg_replace(
+                        '/^KECAMATAN\s*:?\s*/i',
+                        '',
+                        $text
+                    )
+                );
+
+                if ($kecamatan !== '') {
+
+                    HasilExtraction::create([
+                        'hasil_ocr_id' => $hasilOcr->id,
+                        'field_name'   => 'kecamatan',
+                        'field_value'  => $kecamatan,
+                        'confidence'   => $score,
+                        'is_valid'     => 1
+                    ]);
+                }
+            }
+
             /*
             |--------------------------------------------------------------------------
             | NOMOR SURAT
@@ -91,28 +121,38 @@ class SuratPengantarParser
             |--------------------------------------------------------------------------
             */
 
-            if (str_contains($text, 'TALANG MUANDAU')) {
+            if (
+                isset($ocrData[$i + 1]) &&
+                $getText($i + 1) == 'NOMOR'
+            ) {
 
                 preg_match(
-                    '/\d{2}\s*-\s*\d{2}\s*-\s*\d{4}/',
+                    '/(\d{1,2})\s*-\s*(\d{1,2})\s*-\s*(\d{4})/',
                     $text,
                     $match
                 );
 
-                if (isset($match[0])) {
+                if (!empty($match)) {
+
+                    $tanggalSurat =
+                        str_pad($match[1], 2, '0', STR_PAD_LEFT)
+                        . '-'
+                        . str_pad($match[2], 2, '0', STR_PAD_LEFT)
+                        . '-'
+                        . $match[3];
 
                     HasilExtraction::create([
 
                         'hasil_ocr_id' => $hasilOcr->id,
                         'field_name'   => 'tanggal_surat',
-                        'field_value'  => $match[0],
+                        'field_value'  => $tanggalSurat,
                         'confidence'   => $score,
                         'is_valid'     => 1
 
                     ]);
                 }
             }
-
+            
             /*
             |--------------------------------------------------------------------------
             | NAMA BAYI
@@ -472,7 +512,8 @@ class SuratPengantarParser
                     'is_valid'     => 1
 
                 ]);
-            }
+            }                      
         }
+   
     }
 }
