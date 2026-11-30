@@ -7,9 +7,9 @@ class ValidationService
 {
 
     /**
-     * Validasi Surat Pengantar
+     * Validasi Dokumen persyaratan
      */
-    public static function suratPengantar($pengajuan)
+    public static function validate($pengajuan)
     {
               
             $hasilExtraction = [];
@@ -31,27 +31,12 @@ class ValidationService
                 |
                 */
 
-                $jenisDokumen = strtolower(
-                    str_replace(
-                        ['_', '-'],
-                        ' ',
-                        trim($dokumen->jenis_dokumen ?? '')
-                    )
-                );
-
-                /*
-                |--------------------------------------------------------------------------
-                | LEWATI DOKUMEN SELAIN SURAT PENGANTAR
-                |--------------------------------------------------------------------------
-                */
-
                 if (
-                    !str_contains($jenisDokumen, 'surat') ||
-                    !str_contains($jenisDokumen, 'pengantar')
-                ) {
-                    continue;
-                }
-
+                        strtoupper(trim($dokumen->jenis_dokumen ?? ''))
+                        !== 'SURAT_PENGANTAR_UPT'
+                    ) {
+                        continue;
+                    }
                 /*
                 |--------------------------------------------------------------------------
                 | AMBIL HASIL OCR TERBARU
@@ -294,6 +279,36 @@ class ValidationService
 
                 $ocr = $hasilExtraction[$field['ocr']] ?? '';
 
+                /*
+                |--------------------------------------------------------------------------
+                | Desa / Kelurahan tidak divalidasi dari Surat Pengantar
+                |--------------------------------------------------------------------------
+                | Desa / Kelurahan akan divalidasi berdasarkan dokumen KK.
+                | Karena itu field ini tidak boleh dianggap gagal apabila
+                | tidak ditemukan pada hasil OCR Surat Pengantar.
+                */
+
+                if ($label === 'Desa / Kelurahan') {
+
+                    $validasiAdministrasi[] = [
+
+                        'label' => $label,
+
+                        'operator' => $operator,
+
+                        'ocr' => '-',
+
+                        'similarity' => null,
+
+                        'confidence' => null,
+
+                        'skip_validation' => true,
+
+                    ];
+
+                    continue;
+                }
+
                 $validasiAdministrasi[] = [
 
                     'label' => $label,
@@ -306,7 +321,9 @@ class ValidationService
                         $operator,
                         $ocr
                     ),
+
                     'confidence' => $confidenceExtraction[$field['ocr']] ?? 0,
+
                 ];
 
             }

@@ -85,7 +85,8 @@ class KkParser
 
             if (
                 str_contains($label, 'DESAKELURAHAN') ||
-                str_contains($label, 'DESAKOTURAHAN')
+                str_contains($label, 'DESAKOTURAHAN') ||
+                str_contains($label, 'DESA/KELURAHAN')
             ) {
 
                 $result = self::getNextValue(
@@ -260,6 +261,12 @@ class KkParser
             ],
             $value
         );
+
+        $value = str_replace(
+                '/',
+                '',
+                $value
+                    );
 
         $value = preg_replace(
             '/\s+/',

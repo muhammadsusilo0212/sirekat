@@ -733,14 +733,7 @@ elseif(auth()->user()->role == 'operator_dinas'){
 
             ];
 
-            // Salah satu wajib ada
-            $perkawinan = [
-
-                'BUKU_NIKAH',
-                'SPTJM_PERKAWINAN'
-
-            ];
-
+           
             // Cek wajib
             foreach($required as $doc){
 
@@ -770,20 +763,7 @@ elseif(auth()->user()->role == 'operator_dinas'){
 
             }
 
-            // Cek perkawinan
-            if(
-                !array_intersect(
-                    $perkawinan,
-                    $jenisDokumen
-                )
-            ){
 
-                return back()->with(
-                    'error',
-                    'Dokumen perkawinan belum ada'
-                );
-
-            }//
 
             /*
             |--------------------------------------------------------------------------

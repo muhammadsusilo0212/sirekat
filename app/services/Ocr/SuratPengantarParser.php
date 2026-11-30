@@ -122,34 +122,60 @@ class SuratPengantarParser
             */
 
             if (
-                isset($ocrData[$i + 1]) &&
-                $getText($i + 1) == 'NOMOR'
-            ) {
-
                 preg_match(
-                    '/(\d{1,2})\s*-\s*(\d{1,2})\s*-\s*(\d{4})/',
+                    '/\b(\d{1,2})\s*[-\/\.]\s*(\d{1,2})\s*[-\/\.]\s*(\d{4})\b/',
                     $text,
                     $match
-                );
+                )
+            ) {
 
-                if (!empty($match)) {
+                $tanggalSurat =
+                    str_pad($match[1], 2, '0', STR_PAD_LEFT)
+                    . '-'
+                    . str_pad($match[2], 2, '0', STR_PAD_LEFT)
+                    . '-'
+                    . $match[3];
 
-                    $tanggalSurat =
-                        str_pad($match[1], 2, '0', STR_PAD_LEFT)
-                        . '-'
-                        . str_pad($match[2], 2, '0', STR_PAD_LEFT)
-                        . '-'
-                        . $match[3];
+                /*
+                * Tanggal surat biasanya berada pada bagian
+                * awal surat, sebelum bagian SIFAT / KEPADA.
+                * Tanggal yang muncul setelah bagian tersebut
+                * tidak dianggap sebagai tanggal surat.
+                */
+                $isBagianAwal = true;
 
-                    HasilExtraction::create([
+                foreach ($ocrData as $j => $item) {
 
-                        'hasil_ocr_id' => $hasilOcr->id,
-                        'field_name'   => 'tanggal_surat',
-                        'field_value'  => $tanggalSurat,
-                        'confidence'   => $score,
-                        'is_valid'     => 1
+                    if ($j >= $i) {
+                        break;
+                    }
 
-                    ]);
+                    $previousText = strtoupper(
+                        trim($item['text'] ?? '')
+                    );
+
+                    if (
+                        $previousText === 'SIFAT' ||
+                        str_contains($previousText, 'KEPADA')
+                    ) {
+                        $isBagianAwal = false;
+                        break;
+                    }
+                }
+
+                if ($isBagianAwal) {
+
+                    HasilExtraction::updateOrCreate(
+                        [
+                            'hasil_ocr_id' => $hasilOcr->id,
+                            'field_name'   => 'tanggal_surat'
+                        ],
+                        [
+                            'field_value' => $tanggalSurat,
+                            'confidence'  => $score,
+                            'is_valid'    => 1
+                        ]
+                    );
                 }
             }
             
@@ -306,14 +332,16 @@ class SuratPengantarParser
             }
         }
 
-            
             /*
             |--------------------------------------------------------------------------
             | JENIS KELAMIN
             |--------------------------------------------------------------------------
             */
 
-            if (str_contains($text, 'JENIS KELAMIN')) {
+            if (
+                    str_contains($text, 'JENIS KELAMIN') ||
+                    str_contains($text, 'JENLS KELAMIN')
+                ) {
 
                 $value = trim(
                     str_replace(
@@ -379,24 +407,71 @@ class SuratPengantarParser
 
             if (str_contains($text, 'ANAK KE')) {
 
-                $value = trim(
+            $value = '';
+            $confidence = 0;
+
+            for ($j = $i + 1; $j < count($ocrData); $j++) {
+
+                $candidate = trim(
                     str_replace(
                         ':',
                         '',
-                        $getText($i + 2)
+                        $getText($j)
                     )
                 );
 
-                HasilExtraction::create([
+                if ($candidate === '') {
+                    continue;
+                }
 
-                    'hasil_ocr_id' => $hasilOcr->id,
-                    'field_name'   => 'anak_ke',
-                    'field_value'  => $value,
-                    'confidence'   => $getScore($i + 2),
-                    'is_valid'     => 1
+                /*
+                * Anak Ke harus berupa angka.
+                * Contoh OCR:
+                *
+                * Anak Ke
+                * : 1
+                *
+                * atau:
+                *
+                * Anak Ke
+                * :
+                * 4
+                */
+                if (preg_match('/^\d+$/', $candidate)) {
 
-                ]);
+                    $value = $candidate;
+                    $confidence = $getScore($j);
+                    break;
+                }
+
+                /*
+                * Jika sudah menemukan field berikutnya,
+                * berarti nilai Anak Ke tidak ditemukan.
+                */
+                if (
+                    str_contains($candidate, 'NAMA AYAH') ||
+                    str_contains($candidate, 'NAMA IBU') ||
+                    str_contains($candidate, 'NIK')
+                ) {
+                    break;
+                }
             }
+
+            if ($value !== '') {
+
+                HasilExtraction::updateOrCreate(
+                    [
+                        'hasil_ocr_id' => $hasilOcr->id,
+                        'field_name'   => 'anak_ke'
+                    ],
+                    [
+                        'field_value' => $value,
+                        'confidence'  => $confidence,
+                        'is_valid'    => 1
+                    ]
+                );
+            }
+        }
 
             /*
             |--------------------------------------------------------------------------

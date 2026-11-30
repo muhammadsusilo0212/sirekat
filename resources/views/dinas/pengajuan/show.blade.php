@@ -405,19 +405,18 @@
 
 
 
-                <!--
+               <!--
                 |--------------------------------------------------------------------------
-                | HASIL VALIDASI DATA IDENTITAS
+                | HASIL VALIDASI DOKUMEN
                 |--------------------------------------------------------------------------
-                -->.
-                
+                -->
 
                 <div class="card mt-3">
 
                     <div class="card-header bg-success text-white">
 
                         <strong>
-                            Hasil Validasi Data Identitas
+                            Hasil Validasi Dokumen
                         </strong>
 
                     </div>
@@ -432,16 +431,19 @@
 
                                     <tr>
 
-                                        <th width="20%">Field</th>
+                                        <th width="15%">Sumber Dokumen</th>
 
-                                        <th width="30%">Input Operator</th>
+                                        <th width="15%">Field</th>
 
-                                        <th width="30%">Hasil OCR (Surat Pengantar)</th>
+                                        <th width="25%">Input Operator</th>
 
-                                        <th width="20%" class="text-center">
+                                        <th width="25%">Hasil OCR</th>
+
+                                        <th width="10%" class="text-center">
                                             Similarity
                                         </th>
-                                        <th width="15%" class="text-center">
+
+                                        <th width="10%" class="text-center">
                                             Confidence
                                         </th>
 
@@ -451,112 +453,157 @@
 
                                 <tbody>
 
-                                @foreach($validasi['identitas'] as $item)
+                                    {{-- =========================================================
+                                    | IDENTITAS
+                                    |========================================================= --}}
 
-                                    <tr>
+                                    <tr class="table-light">
 
-                                        <td>{{ $item['label'] }}</td>
-
-                                        <td>{{ $item['operator'] }}</td>
-
-                                        <td>{{ $item['ocr'] }}</td>
-
-                                        <td class="text-center">
-
-                                            {{ $item['similarity'] }} %
-
-                                        </td>
-                                        <td class="text-center">
-
-                                            {{ $item['confidence'] }} %
-
+                                        <td colspan="6">
+                                            <strong>Data Identitas</strong>
                                         </td>
 
                                     </tr>
 
-                                @endforeach
+                                    @foreach($validasi['identitas'] as $item)
 
-                                </tbody>
+                                        <tr>
 
-                            </table>
+                                            <td>
+                                                Surat Pengantar
+                                            </td>
 
-                        </div>
+                                            <td>
+                                                {{ $item['label'] }}
+                                            </td>
 
-                    </div>
+                                            <td>
+                                                {{ $item['operator'] }}
+                                            </td>
 
-                </div>
+                                            <td>
+                                                {{ $item['ocr'] }}
+                                            </td>
+
+                                            <td class="text-center">
+                                                {{ $item['similarity'] }} %
+                                            </td>
+
+                                            <td class="text-center">
+                                                {{ $item['confidence'] }} %
+                                            </td>
+
+                                        </tr>
+
+                                    @endforeach
 
 
-                <!--
-                |--------------------------------------------------------------------------
-                | HASIL VALIDASI DATA ADMINISTRASI
-                |--------------------------------------------------------------------------
-                -->
+                                    {{-- =========================================================
+                                    | ADMINISTRASI
+                                    |========================================================= --}}
 
-                <div class="card mt-3">
+                                    <tr class="table-light">
 
-                    <div class="card-header bg-primary text-white">
-
-                        <strong>
-                            Hasil Validasi Data Administrasi
-                        </strong>
-
-                    </div>
-
-                    <div class="card-body">
-
-                        <div class="table-responsive">
-
-                            <table class="table table-bordered table-striped">
-
-                                <thead class="table-primary">
-
-                                    <tr>
-
-                                        <th width="20%">Field</th>
-
-                                        <th width="30%">Input Operator</th>
-
-                                        <th width="30%">Hasil OCR (Surat Pengantar)</th>
-
-                                        <th width="20%" class="text-center">
-                                            Similarity
-                                        </th>
-                                        <th width="15%" class="text-center">
-                                            Confidence
-                                        </th>
-
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                @foreach($validasi['administrasi'] as $item)
-
-                                    <tr>
-
-                                        <td>{{ $item['label'] }}</td>
-
-                                        <td>{{ $item['operator'] }}</td>
-
-                                        <td>{{ $item['ocr'] }}</td>
-
-                                        <td class="text-center">
-
-                                            {{ $item['similarity'] }} %
-
-                                        </td>
-                                        <td class="text-center">
-
-                                            {{ $item['confidence'] }} %
-
+                                        <td colspan="6">
+                                            <strong>Data Administrasi</strong>
                                         </td>
 
                                     </tr>
 
-                                @endforeach
+                                    @foreach($validasi['administrasi'] as $item)
 
+                                        <tr>
+
+                                            <td>
+                                                Surat Pengantar
+                                            </td>
+
+                                            <td>
+                                                {{ $item['label'] }}
+                                            </td>
+
+                                            <td>
+                                                {{ $item['operator'] }}
+                                            </td>
+
+                                            <td>
+                                                {{ $item['ocr'] }}
+                                            </td>
+
+                                            <td class="text-center">
+                                                {{ $item['similarity'] !== null ? $item['similarity'] . ' %' : '-' }}
+                                            </td>
+
+                                            <td class="text-center">
+                                                {{ $item['confidence'] !== null ? $item['confidence'] . ' %' : '-' }}
+                                            </td>
+
+                                        </tr>
+
+                                    @endforeach
+
+
+                                    {{-- =========================================================
+                                        | KK
+                                        |========================================================= --}}
+
+                                        <tr class="table-light">
+
+                                            <td colspan="6">
+                                                <strong>Data Kartu Keluarga</strong>
+                                            </td>
+
+                                        </tr>
+
+                                        @php
+                                        $fieldKk = [
+                                            'nama_bayi' => 'Nama Anak',
+                                            'nik_bayi' => 'NIK Anak',
+                                            'jenis_kelamin' => 'Jenis Kelamin',
+                                            'tempat_lahir' => 'Tempat Lahir',
+                                            'tanggal_lahir' => 'Tanggal Lahir',
+                                            'anak_ke' => 'Anak Ke',
+                                            'nik_ayah' => 'NIK Ayah',
+                                            'nama_ayah' => 'Nama Ayah',
+                                            'nik_ibu' => 'NIK Ibu',
+                                            'nama_ibu' => 'Nama Ibu',
+                                            'alamat' => 'Alamat',
+                                            'desa_kelurahan' => 'Desa/Kelurahan',
+                                            'kecamatan' => 'Kecamatan'
+                                        ];
+                                        @endphp
+
+                                        @foreach($fieldKk as $key => $label)
+
+                                        @if($key === 'anak_ke')
+
+                                            <tr>
+                                                <td>Kartu Keluarga</td>
+                                                <td>{{ $label }}</td>
+                                                <td>{{ $pengajuan->anak_ke ?? '-' }}</td>
+                                                <td>-</td>
+                                                <td class="text-center">-</td>
+                                                <td class="text-center">-</td>
+                                            </tr>
+
+                                        @elseif(isset($validasi['kk'][$key]))
+
+                                            <tr>
+                                                <td>Kartu Keluarga</td>
+                                                <td>{{ $label }}</td>
+                                                <td>{{ $validasi['kk'][$key]['operator'] ?? '-' }}</td>
+                                                <td>{{ $validasi['kk'][$key]['ocr'] ?? '-' }}</td>
+                                                <td class="text-center">
+                                                    {{ $validasi['kk'][$key]['similarity'] ?? 0 }} %
+                                                </td>
+                                                <td class="text-center">
+                                                    {{ $validasi['kk'][$key]['confidence'] ?? 0 }} %
+                                                </td>
+                                            </tr>
+
+                                        @endif
+
+                                    @endforeach
                                 </tbody>
 
                             </table>

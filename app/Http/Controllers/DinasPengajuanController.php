@@ -514,14 +514,14 @@ class DinasPengajuanController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Validasi Surat Pengantar
+        | Validasi Dokumen Persyaratan
         |--------------------------------------------------------------------------
         |
         | Seluruh proses perbandingan data operator dengan hasil OCR
         | dilakukan oleh ValidationService.
         |
         */
-        $validasi = ValidationService::suratPengantar($pengajuan);
+        $validasi = ValidationService::validate($pengajuan);
 
 
         /*
