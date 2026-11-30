@@ -2,6 +2,7 @@
 namespace App\Services;
 
 use App\Services\LevenshteinService;
+use App\Services\SuratKelahiranValidationService;
 use App\Services\KartuKeluargaValidationService;
 class ValidationService
 {
@@ -340,10 +341,48 @@ class ValidationService
 
         $validasiKk = KartuKeluargaValidationService::validate($pengajuan);
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI DOKUMEN KELAHIRAN
+        |--------------------------------------------------------------------------
+        |
+        | Memanggil service khusus untuk memvalidasi dokumen kelahiran.
+        | Dokumen yang ditangani:
+        | - Surat Kelahiran
+        | - SPTJM Kelahiran
+        |
+        */
+
+        $dokumenKelahiran = $pengajuan->dokumen
+            ->first(function ($item) {
+                return in_array(
+                    strtoupper(trim($item->jenis_dokumen ?? '')),
+                    [
+                        'SURAT_KELAHIRAN',
+                        'SPTJM_KELAHIRAN'
+                    ]
+                );
+            });
+
+        if (
+            $dokumenKelahiran &&
+            strtoupper(trim($dokumenKelahiran->jenis_dokumen))
+                === 'SPTJM_KELAHIRAN'
+        ) {
+            $validasiKelahiran =
+                SptjmKelahiranValidationService::validate($pengajuan);
+        } else {
+            $validasiKelahiran =
+                SuratKelahiranValidationService::validate($pengajuan);
+        }
+
+
         return [
             'identitas' => $validasiIdentitas,
             'administrasi' => $validasiAdministrasi,
-            'kk' => $validasiKk
+            'kk' => $validasiKk,
+            'kelahiran' => $validasiKelahiran
         ];
         
     }

@@ -604,6 +604,94 @@
                                         @endif
 
                                     @endforeach
+
+                                                                        
+                                    {{-- =========================================================
+                                        | SURAT KETERANGAN KELAHIRAN
+                                        |========================================================= --}}
+
+                                    <tr class="table-light">
+                                    <td colspan="6">
+                                        <strong>Data Kelahiran</strong>
+                                    </td>
+                                </tr>
+
+                                @php
+                                    // Tentukan jenis dokumen kelahiran
+                                    $dokumenKelahiran = $pengajuan->dokumen
+                                        ->first(function ($item) {
+                                            return in_array(
+                                                strtoupper(trim($item->jenis_dokumen ?? '')),
+                                                ['SURAT_KELAHIRAN', 'SPTJM_KELAHIRAN']
+                                            );
+                                        });
+
+                                    $jenisKelahiran = strtoupper(
+                                        trim($dokumenKelahiran->jenis_dokumen ?? '')
+                                    );
+
+                                    // Field menyesuaikan jenis dokumen
+                                    if ($jenisKelahiran === 'SPTJM_KELAHIRAN') {
+
+                                        $namaDokumenKelahiran = 'SPTJM Kelahiran';
+
+                                        $fieldKelahiran = [
+                                            'nama_bayi' => 'Nama Bayi',
+                                            'tempat_lahir' => 'Tempat Lahir',
+                                            'tanggal_lahir' => 'Tanggal Lahir',
+                                            'nama_ibu' => 'Nama Ibu',
+                                            'nik_ibu' => 'NIK Ibu'
+                                        ];
+
+                                    } else {
+
+                                        $namaDokumenKelahiran = 'Surat Kelahiran';
+
+                                        $fieldKelahiran = [
+                                            'tempat_lahir' => 'Tempat Lahir',
+                                            'tanggal_lahir' => 'Tanggal Lahir',
+                                            'nama_ibu' => 'Nama Ibu',
+                                            'nama_ayah' => 'Nama Ayah'
+                                        ];
+                                    }
+                                @endphp
+
+                                @foreach($fieldKelahiran as $key => $label)
+
+                                    @if(isset($validasi['kelahiran'][$key]))
+
+                                        <tr>
+
+                                            <td>{{ $namaDokumenKelahiran }}</td>
+
+                                            <td>{{ $label }}</td>
+
+                                            <td>
+                                                {{ $validasi['kelahiran'][$key]['operator'] ?? '-' }}
+                                            </td>
+
+                                            <td>
+                                                {{ $validasi['kelahiran'][$key]['ocr'] ?? '-' }}
+                                            </td>
+
+                                            <td class="text-center">
+                                                {{ $validasi['kelahiran'][$key]['similarity'] !== null
+                                                    ? $validasi['kelahiran'][$key]['similarity'] . ' %'
+                                                    : '-' }}
+                                            </td>
+
+                                            <td class="text-center">
+                                                {{ $validasi['kelahiran'][$key]['confidence'] !== null
+                                                    ? $validasi['kelahiran'][$key]['confidence'] . ' %'
+                                                    : '-' }}
+                                            </td>
+
+                                        </tr>
+
+                                    @endif
+
+                                @endforeach
+
                                 </tbody>
 
                             </table>

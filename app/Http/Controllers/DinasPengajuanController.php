@@ -6,11 +6,11 @@ use Illuminate\Http\Request;
 use App\Models\Pengajuan;
 use App\Models\Dokumen;
 use App\Models\HasilOcr;
-use App\Models\KkAnggota;
 use App\Models\HasilExtraction;
 use App\Services\Ocr\TextNormalizer;
 use App\Services\Ocr\KkParser;
 use App\Services\Ocr\SuratPengantarParser;
+use App\Services\Ocr\SptjmKelahiranParser;
 use App\Services\LevenshteinService;
 use App\Services\ValidationService;
 class DinasPengajuanController extends Controller
@@ -380,6 +380,18 @@ class DinasPengajuanController extends Controller
                     ){
 
                         SuratPengantarParser::process(
+                            $ocr,
+                            $text
+                        );
+
+                    }
+
+                    elseif(
+                        $item->jenis_dokumen
+                        == 'SPTJM_KELAHIRAN'
+                    ){
+
+                        SptjmKelahiranParser::process(
                             $ocr,
                             $text
                         );

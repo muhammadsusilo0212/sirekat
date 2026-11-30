@@ -52,12 +52,13 @@ class SuratPengantarParser
         | LOOP OCR
         |--------------------------------------------------------------------------
         */
-
+        $kecamatanTerpilih = null;
+        $confidenceKecamatan = 0;
+        $kecamatanDariKop = false;
         foreach ($ocrData as $i => $item) {
 
             $text  = $getText($i);
             $score = $getScore($i);
-
 
 
             /*
@@ -66,27 +67,52 @@ class SuratPengantarParser
             |--------------------------------------------------------------------------
             */
 
-            if (str_starts_with($text, 'KECAMATAN')) {
-
-                $kecamatan = trim(
-                    preg_replace(
-                        '/^KECAMATAN\s*:?\s*/i',
-                        '',
-                        $text
+            if (
+                str_contains($text, 'KECAMATAN') ||
+                str_contains($text, 'KECAMATEN') ||
+                str_contains($text, 'KCEMATAN')
+            ) {
+                if (
+                    preg_match(
+                        '/(?:KECAMATAN|KECAMATEN|KCEMATAN)\s*:?\s*(.+)$/i',
+                        $text,
+                        $match
                     )
-                );
+                ) {
+                    $kecamatan = trim($match[1]);
+                    $confidence = $score;
 
-                if ($kecamatan !== '') {
+                    // Antisipasi nama kecamatan yang terpisah oleh OCR
+                    if (
+                        preg_match('/\bBATHIN$/i', $kecamatan)
+                    ) {
+                        $namaLanjutan = strtoupper(trim($getText($i + 1)));
 
-                    HasilExtraction::create([
-                        'hasil_ocr_id' => $hasilOcr->id,
-                        'field_name'   => 'kecamatan',
-                        'field_value'  => $kecamatan,
-                        'confidence'   => $score,
-                        'is_valid'     => 1
-                    ]);
+                        if (
+                            in_array(
+                                $namaLanjutan,
+                                ['ISOLAPAN', 'SOLAPAN', '1SOLAPAN'],
+                                true
+                            )
+                        ) {
+                            $kecamatan = 'BATHIN SOLAPAN';
+                            $confidence = min($score, $getScore($i + 1));
+                        }
+                    }
+
+                    // Kop UPT menjadi prioritas utama
+                    if (str_contains($text, 'UPT KECAMATAN')) {
+                        $kecamatanTerpilih = $kecamatan;
+                        $confidenceKecamatan = $confidence;
+                        $kecamatanDariKop = true;
+                    } elseif (!$kecamatanDariKop && $kecamatanTerpilih === null) {
+                        // Sumber lain digunakan sebagai fallback
+                        $kecamatanTerpilih = $kecamatan;
+                        $confidenceKecamatan = $confidence;
+                    }
                 }
             }
+            
 
             /*
             |--------------------------------------------------------------------------
@@ -210,127 +236,166 @@ class SuratPengantarParser
             /*nik semua sama, jadi harus dicek nama sebelumnya untuk bedain nik bayi, ayah, ibu 
             |--------------------------------------------------------------------------
             */
-            if ($text == 'NIK') {
-
-            $prev1 = $getText($i - 1);
-            $prev2 = $getText($i - 2);
-
             /*
             |--------------------------------------------------------------------------
-            | NIK BAYI
+            | NIK BAYI, AYAH, DAN IBU
             |--------------------------------------------------------------------------
             */
 
-            if (
+            // POLA LAMA: label NIK dan nomor berada pada baris terpisah
+            if ($text == 'NIK') {
 
-                (
-                    str_contains($prev1, 'NAMA')
-                    ||
-                    str_contains($prev2, 'NAMA')
-                )
+                $prev1 = $getText($i - 1);
+                $prev2 = $getText($i - 2);
 
-                &&
+                /*
+                |--------------------------------------------------------------------------
+                | NIK BAYI
+                |--------------------------------------------------------------------------
+                */
 
-                !str_contains($prev1, 'AYAH')
-                &&
-
-                !str_contains($prev2, 'AYAH')
-
-                &&
-
-                !str_contains($prev1, 'IBU')
-
-                &&
-
-                !str_contains($prev2, 'IBU')
-
-            ) {
-
-                $value = trim(
-                    str_replace(
-                        ':',
-                        '',
-                        $getText($i + 1)
+                if (
+                    (
+                        str_contains($prev1, 'NAMA') ||
+                        str_contains($prev2, 'NAMA')
                     )
-                );
+                    &&
+                    !str_contains($prev1, 'AYAH')
+                    &&
+                    !str_contains($prev2, 'AYAH')
+                    &&
+                    !str_contains($prev1, 'IBU')
+                    &&
+                    !str_contains($prev2, 'IBU')
+                ) {
 
-                // validasi NIK 16 digit
-                if (preg_match('/^[0-9]{16}$/', $value)) {
+                    $value = trim(
+                        str_replace(':', '', $getText($i + 1))
+                    );
+
+                    if (preg_match('/^[0-9]{16}$/', $value)) {
+
+                        HasilExtraction::create([
+                            'hasil_ocr_id' => $hasilOcr->id,
+                            'field_name'   => 'nik_bayi',
+                            'field_value'  => $value,
+                            'confidence'   => $getScore($i + 1),
+                            'is_valid'     => 1
+                        ]);
+                    }
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | NIK AYAH
+                |--------------------------------------------------------------------------
+                */
+
+                if (
+                    str_contains($prev1, 'NAMA AYAH') ||
+                    str_contains($prev2, 'NAMA AYAH')
+                ) {
+
+                    $value = trim(
+                        str_replace(':', '', $getText($i + 1))
+                    );
 
                     HasilExtraction::create([
-
                         'hasil_ocr_id' => $hasilOcr->id,
-                        'field_name'   => 'nik_bayi',
+                        'field_name'   => 'nik_ayah',
                         'field_value'  => $value,
                         'confidence'   => $getScore($i + 1),
                         'is_valid'     => 1
+                    ]);
+                }
+                /*
+                |--------------------------------------------------------------------------
+                | TAMBAHAN: NIK AYAH TIDAK TERCANTUM
+                |--------------------------------------------------------------------------
+                */
 
+                if (
+                    $text === 'NIK' &&
+                    (
+                        $getText($i + 1) === 'NAMA IBU' ||
+                        $getText($i + 1) === 'IBU'
+                    )
+                    &&
+                    (
+                        $getText($i - 1) === 'AYAH' ||
+                        str_contains($getText($i - 1), 'NAMA AYAH')
+                    )
+                ) {
+                    HasilExtraction::updateOrCreate(
+                        [
+                            'hasil_ocr_id' => $hasilOcr->id,
+                            'field_name'   => 'nik_ayah'
+                        ],
+                        [
+                            'field_value' => '',
+                            'confidence'  => 0,
+                            'is_valid'    => 1
+                        ]
+                    );
+                }
+                /*
+                |--------------------------------------------------------------------------
+                | NIK IBU
+                |--------------------------------------------------------------------------
+                */
+
+                if (
+                    str_contains($prev1, 'NAMA IBU') ||
+                    str_contains($prev2, 'NAMA IBU')
+                ) {
+
+                    $value = trim(
+                        str_replace(':', '', $getText($i + 1))
+                    );
+
+                    HasilExtraction::create([
+                        'hasil_ocr_id' => $hasilOcr->id,
+                        'field_name'   => 'nik_ibu',
+                        'field_value'  => $value,
+                        'confidence'   => $getScore($i + 1),
+                        'is_valid'     => 1
                     ]);
                 }
             }
 
+
             /*
             |--------------------------------------------------------------------------
-            | NIK AYAH
+            | POLA TAMBAHAN: NIK IBU DALAM SATU BARIS
+            | Contoh: NIK : 1208185910930001
             |--------------------------------------------------------------------------
             */
 
             if (
-                str_contains($prev1, 'NAMA AYAH')
-                ||
-                str_contains($prev2, 'NAMA AYAH')
+                preg_match('/^NIK\s*:\s*([0-9]{16})$/', $text, $match)
             ) {
 
-                $value = trim(
-                    str_replace(
-                        ':',
-                        '',
-                        $getText($i + 1)
-                    )
-                );
+                $prev1 = $getText($i - 1);
+                $prev2 = $getText($i - 2);
 
-                HasilExtraction::create([
+                if (
+                    $prev1 === 'IBU' ||
+                    $prev2 === 'IBU'
+                ) {
 
-                    'hasil_ocr_id' => $hasilOcr->id,
-                    'field_name'   => 'nik_ayah',
-                    'field_value'  => $value,
-                    'confidence'   => $getScore($i + 1),
-                    'is_valid'     => 1
-
-                ]);
+                    HasilExtraction::updateOrCreate(
+                        [
+                            'hasil_ocr_id' => $hasilOcr->id,
+                            'field_name'   => 'nik_ibu'
+                        ],
+                        [
+                            'field_value' => $match[1],
+                            'confidence'  => $score,
+                            'is_valid'    => 1
+                        ]
+                    );
+                }
             }
-
-            /*
-            |--------------------------------------------------------------------------
-            | NIK IBU
-            |--------------------------------------------------------------------------
-            */
-
-            if (
-                str_contains($prev1, 'NAMA IBU')
-                ||
-                str_contains($prev2, 'NAMA IBU')
-            ) {
-
-                $value = trim(
-                    str_replace(
-                        ':',
-                        '',
-                        $getText($i + 1)
-                    )
-                );
-
-                HasilExtraction::create([
-
-                    'hasil_ocr_id' => $hasilOcr->id,
-                    'field_name'   => 'nik_ibu',
-                    'field_value'  => $value,
-                    'confidence'   => $getScore($i + 1),
-                    'is_valid'     => 1
-
-                ]);
-            }
-        }
 
             /*
             |--------------------------------------------------------------------------
@@ -339,9 +404,12 @@ class SuratPengantarParser
             */
 
             if (
-                    str_contains($text, 'JENIS KELAMIN') ||
-                    str_contains($text, 'JENLS KELAMIN')
-                ) {
+                str_contains($text, 'JENIS KELAMIN') ||
+                str_contains($text, 'JENLS KELAMIN') ||
+                str_contains($text, 'JEALS KELAMIN') ||
+                str_contains($text, 'JENIS KELAMN') ||
+                str_contains($text, 'JENIS KELAMIN')
+            ) {
 
                 $value = trim(
                     str_replace(
@@ -372,6 +440,8 @@ class SuratPengantarParser
                 str_contains($text, 'TEMPAT/TGL')
                 ||
                 str_contains($text, 'TEMPAT/TANGGAL')
+                ||
+                str_contains($text, 'TEMPAT TANGGAL LAHIR')
             ) {
 
                 $value = trim(
@@ -440,7 +510,27 @@ class SuratPengantarParser
                 if (preg_match('/^\d+$/', $candidate)) {
 
                     $value = $candidate;
+
                     $confidence = $getScore($j);
+
+                    break;
+                }
+
+                /*
+                * Kemungkinan OCR salah membaca
+                * angka 1 sebagai huruf I, L,
+                * atau karakter garis vertikal.
+                */
+                if (
+                    $candidate === 'I' ||
+                    $candidate === 'L' ||
+                    $candidate === '|'
+                ) {
+
+                    $value = '1';
+
+                    $confidence = $getScore($j);
+
                     break;
                 }
 
@@ -479,7 +569,11 @@ class SuratPengantarParser
             |--------------------------------------------------------------------------
             */
 
-            if (str_contains($text, 'NAMA AYAH')) {
+            if (
+                str_contains($text, 'NAMA AYAH')
+                ||
+                $text === 'AYAH'
+            ) {
 
                 $value = trim(
                     str_replace(
@@ -499,7 +593,35 @@ class SuratPengantarParser
 
                 ]);
             }
+            /*
+            |--------------------------------------------------------------------------
+            | TAMBAHAN: NAMA AYAH TIDAK TERCANTUM
+            |--------------------------------------------------------------------------
+            */
 
+            if (
+                (
+                    str_contains($text, 'NAMA AYAH') ||
+                    $text === 'AYAH'
+                )
+                &&
+                (
+                    $getText($i + 1) === 'NIK' ||
+                    $getText($i + 1) === ''
+                )
+            ) {
+                HasilExtraction::updateOrCreate(
+                    [
+                        'hasil_ocr_id' => $hasilOcr->id,
+                        'field_name'   => 'nama_ayah'
+                    ],
+                    [
+                        'field_value' => '',
+                        'confidence'  => 0,
+                        'is_valid'    => 1
+                    ]
+                );
+            }
            
             /*
             |--------------------------------------------------------------------------
@@ -507,7 +629,11 @@ class SuratPengantarParser
             |--------------------------------------------------------------------------
             */
 
-            if (str_contains($text, 'NAMA IBU')) {
+            if (
+                    str_contains($text, 'NAMA IBU')
+                    ||
+                    $text === 'IBU'
+                ) {
 
                 $value = trim(
                     str_replace(
@@ -587,8 +713,68 @@ class SuratPengantarParser
                     'is_valid'     => 1
 
                 ]);
-            }                      
+            }
+            
+            /*
+            |--------------------------------------------------------------------------
+            | ALAMAT TAMBAHAN: NILAI TERBACA SEBELUM LABEL ALAMAT
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                $text === 'ALAMAT' &&
+                $i > 0
+            ) {
+
+                $alamatSebelumnya = trim(
+                    str_replace(
+                        ':',
+                        '',
+                        $getText($i - 1)
+                    )
+                );
+
+                // Pastikan teks sebelumnya memiliki ciri alamat
+                if (
+                    preg_match(
+                        '/\b(JL|J1|JALAN|RT|RW|DUSUN|TALANG|KELURAHAN|DESA)\b/i',
+                        $alamatSebelumnya
+                    )
+                ) {
+
+                    HasilExtraction::updateOrCreate(
+                        [
+                            'hasil_ocr_id' => $hasilOcr->id,
+                            'field_name'   => 'alamat'
+                        ],
+                        [
+                            'field_value' => $alamatSebelumnya,
+                            'confidence'  => $getScore($i - 1),
+                            'is_valid'    => 1
+                        ]
+                    );
+                }
+            }
+            
         }
    
+        // Hapus seluruh hasil Kecamatan lama agar tidak ada duplikat
+        HasilExtraction::where('hasil_ocr_id', $hasilOcr->id)
+            ->where('field_name', 'kecamatan')
+            ->delete();
+
+        // Simpan satu hasil Kecamatan yang sudah diprioritaskan
+        if ($kecamatanTerpilih !== null) {
+
+            HasilExtraction::create([
+                'hasil_ocr_id' => $hasilOcr->id,
+                'field_name'   => 'kecamatan',
+                'field_value'  => $kecamatanTerpilih,
+                'confidence'   => $confidenceKecamatan,
+                'is_valid'     => 1
+            ]);
+        }
+
+
     }
 }

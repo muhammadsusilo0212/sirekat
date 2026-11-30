@@ -214,7 +214,7 @@ elseif(auth()->user()->role == 'operator_dinas'){
 
                 'jenis_dokumen' => 'required',
 
-                'file' =>'required|mimes:pdf,jpg,jpeg,png|max:1024'
+                'file' =>'required|mimes:pdf,jpg,jpeg,png|max:5120'
                 
 
             ],
@@ -231,7 +231,7 @@ elseif(auth()->user()->role == 'operator_dinas'){
                     'Dokumen harus berupa PDF atau gambar (JPG, JPEG, PNG)',
 
                 'file.max' =>
-                    'Ukuran file maksimal 1 MB'
+                    'Ukuran file maksimal 5 MB'
                 
 
             ]
@@ -255,132 +255,94 @@ elseif(auth()->user()->role == 'operator_dinas'){
 
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | VALIDASI RINGAN PDF
-            |--------------------------------------------------------------------------
-            */
-
-            $warning = null;
-
-            try {
-
-                $pdfPath = storage_path(
-                    'app/public/' . $path
-                );
-
-                $text = Pdf::getText(
-                    $pdfPath,
-                    'C:\poppler\Library\bin\pdftotext.exe'
-                );
-
-                $text = strtoupper($text);
-
+            
                 /*
                 |--------------------------------------------------------------------------
-                | KEYWORD DOKUMEN
+                | VALIDASI RINGAN DOKUMEN
                 |--------------------------------------------------------------------------
                 */
 
-                $keywords = [
+                $warning = null;
 
-                    // KK
-                    'KK' => [
+                try {
 
-                        'KARTU KELUARGA'
+                    $filePath = storage_path(
+                        'app/public/' . $path
+                    );
 
-                    ],
+                    $mimeType = mime_content_type($filePath);
 
-                    // Surat Pengantar
-                    'SURAT_PENGANTAR_UPT' => [
+                    // Pemeriksaan teks hanya untuk PDF
+                    if ($mimeType === 'application/pdf') {
 
-                        'SURAT PENGANTAR',
-                        'UPTD',
-                        'DUKCAPIL'
+                        $text = Pdf::getText(
+                            $filePath,
+                            'C:\poppler\Library\bin\pdftotext.exe'
+                        );
 
-                    ],
+                        $text = strtoupper($text);
 
-                    // Buku Nikah
-                    'BUKU_NIKAH' => [
+                        $keywords = [
 
-                        'BUKU NIKAH',
-                        'AKTA PERKAWINAN'
+                            'KK' => [
+                                'KARTU KELUARGA'
+                            ],
 
-                    ],
+                            'SURAT_PENGANTAR_UPT' => [
+                                'SURAT PENGANTAR',
+                                'UPTD',
+                                'DUKCAPIL'
+                            ],
 
-                    // SPTJM Perkawinan
-                    'SPTJM_PERKAWINAN' => [
+                            'SURAT_KELAHIRAN' => [
+                                'SURAT KELAHIRAN',
+                                'KELAHIRAN'
+                            ],
 
-                        'SPTJM',
-                        'TANGGUNG JAWAB MUTLAK',
-                        'PERKAWINAN'
+                            'SPTJM_KELAHIRAN' => [
+                                'SPTJM',
+                                'KELAHIRAN',
+                                'TANGGUNG JAWAB MUTLAK'
+                            ]
 
-                    ],
+                        ];
 
-                    // Surat Kelahiran
-                    'SURAT_KELAHIRAN' => [
+                        if (isset($keywords[$request->jenis_dokumen])) {
 
-                        'SURAT KELAHIRAN',
-                        'KELAHIRAN'
+                            $matched = false;
 
-                    ],
+                            foreach ($keywords[$request->jenis_dokumen] as $keyword) {
 
-                    // SPTJM Kelahiran
-                    'SPTJM_KELAHIRAN' => [
+                                if (str_contains($text, strtoupper($keyword))) {
 
-                        'SPTJM',
-                        'KELAHIRAN',
-                        'TANGGUNG JAWAB MUTLAK'
+                                    $matched = true;
+                                    break;
 
-                    ]
+                                }
 
-                ];
+                            }
 
-                if(
-                    isset(
-                        $keywords[
-                            $request->jenis_dokumen
-                        ]
-                    )
-                ){
+                            if (!$matched) {
 
-                    $matched = false;
+                                $warning =
+                                    'Dokumen kemungkinan tidak sesuai dengan jenis yang dipilih';
 
-                    foreach(
-                        $keywords[
-                            $request->jenis_dokumen
-                        ] as $keyword
-                    ){
-
-                        if(
-                            str_contains(
-                                $text,
-                                strtoupper($keyword)
-                            )
-                        ){
-
-                            $matched = true;
-                            break;
+                            }
 
                         }
 
                     }
 
-                    if(!$matched){
+                    // JPEG dan PNG tidak diperiksa menggunakan pdftotext.
+                    // Keduanya akan diproses melalui OCR gambar.
 
-                        $warning =
-                            'Dokumen kemungkinan tidak sesuai dengan jenis yang dipilih';
+                } catch (\Exception $e) {
 
-                    }
+                    $warning =
+                        'Isi dokumen PDF tidak dapat dibaca sistem. Silakan periksa dokumen atau lakukan pemeriksaan manual.';
 
                 }
 
-            } catch (\Exception $e) {
-
-                $warning =
-                    'Text PDF tidak dapat dibaca sistem';
-
-            }
 
             // Simpan database
             Dokumen::create([
@@ -759,6 +721,19 @@ elseif(auth()->user()->role == 'operator_dinas'){
                 return back()->with(
                     'error',
                     'Dokumen kelahiran belum ada'
+                );
+
+            }
+
+            // Hanya boleh salah satu dokumen kelahiran surat keterangan kelahiran/SPTJM kelahiran
+            if (
+                in_array('SURAT_KELAHIRAN', $jenisDokumen)
+                && in_array('SPTJM_KELAHIRAN', $jenisDokumen)
+            ) {
+
+                return back()->with(
+                    'error',
+                    'Dokumen kelahiran cukup salah satu: Surat Kelahiran atau SPTJM Kelahiran'
                 );
 
             }

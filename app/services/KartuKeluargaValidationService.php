@@ -126,6 +126,46 @@ class KartuKeluargaValidationService
             $pengajuan->nama_ayah
         );
 
+        /*
+        |--------------------------------------------------------------------------
+        | TAMBAHAN: LEWATI VALIDASI DATA AYAH JIKA TIDAK TERSEDIA
+        |--------------------------------------------------------------------------
+        */
+
+        $namaAyahOperator = trim(
+            (string) ($pengajuan->nama_ayah ?? '')
+        );
+
+        $nikAyahOperator = trim(
+            (string) ($pengajuan->nik_ayah ?? '')
+        );
+
+        // Nama Ayah kosong atau tanda -
+        if ($namaAyahOperator === '' || $namaAyahOperator === '-') {
+
+            $hasil['nama_ayah'] = [
+                'operator' => '-',
+                'ocr' => '-',
+                'similarity' => null,
+                'confidence' => null,
+                'found' => false,
+                'skip_validation' => true
+            ];
+        }
+
+        // NIK Ayah kosong atau tanda -
+        if ($nikAyahOperator === '' || $nikAyahOperator === '-') {
+
+            $hasil['nik_ayah'] = [
+                'operator' => '-',
+                'ocr' => '-',
+                'similarity' => null,
+                'confidence' => null,
+                'found' => false,
+                'skip_validation' => true
+            ];
+        }
+
         $hasil['nik_ibu'] = self::findNIK(
             $lines,
             $pengajuan->nik_ibu
@@ -135,6 +175,8 @@ class KartuKeluargaValidationService
             $lines,
             $pengajuan->nama_ibu
         );
+
+        
         
         $hasil['jenis_kelamin'] = self::findText(
             $lines,

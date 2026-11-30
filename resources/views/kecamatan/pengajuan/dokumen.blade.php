@@ -73,14 +73,6 @@
                             SPTJM Kelahiran
                         </option>
 
-                        <option value="BUKU_NIKAH">
-                            Buku Nikah
-                        </option>
-
-                        <option value="SPTJM_PERKAWINAN">
-                            SPTJM Perkawinan
-                        </option>
-
                     </select>
 
                 </div>
