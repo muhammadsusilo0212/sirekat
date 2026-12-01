@@ -538,6 +538,20 @@ class DinasPengajuanController extends Controller
 
         /*
         |--------------------------------------------------------------------------
+        | Keputusan Otomatis
+        |--------------------------------------------------------------------------
+        |
+        | Keputusan otomatis berdasarkan hasil validasi dokumen.
+        | Tidak mengubah proses OCR maupun service validasi yang sudah ada.
+        |
+        */
+        $keputusanOtomatis =
+        \App\Services\AutomaticValidationDecisionService::evaluate($validasi);
+        
+        
+        
+        /*
+        |--------------------------------------------------------------------------
         | Tampilkan ke halaman detail
         |--------------------------------------------------------------------------
         */
@@ -545,7 +559,8 @@ class DinasPengajuanController extends Controller
             'dinas.pengajuan.show',
             compact(
                 'pengajuan',
-                'validasi'
+                'validasi',
+                'keputusanOtomatis'
             )
         );
     }

@@ -660,7 +660,7 @@ elseif(auth()->user()->role == 'operator_dinas'){
             |--------------------------------------------------------------------------
             */
 
-            if($pengajuan->status != 'DRAFT'){
+            if(!in_array($pengajuan->status, ['DRAFT', 'DITOLAK'])){
 
                 return back()->with(
                     'error',

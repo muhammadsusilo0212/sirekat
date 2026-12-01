@@ -44,7 +44,9 @@ class ValidationService
                 |--------------------------------------------------------------------------
                 */
 
-                $hasilOcr = $dokumen->hasilOcr->first();
+                $hasilOcr = $dokumen->hasilOcr()
+                ->latest()
+                ->first();
 
                 if (!$hasilOcr) {
                     continue;
@@ -382,6 +384,14 @@ class ValidationService
             'identitas' => $validasiIdentitas,
             'administrasi' => $validasiAdministrasi,
             'kk' => $validasiKk,
+
+            'keputusan_otomatis' => \App\Services\AutomaticValidationDecisionService::evaluate([
+                'identitas' => $validasiIdentitas,
+                'administrasi' => $validasiAdministrasi,
+                'kk' => $validasiKk,
+                'kelahiran' => $validasiKelahiran,
+            ]),
+
             'kelahiran' => $validasiKelahiran
         ];
         

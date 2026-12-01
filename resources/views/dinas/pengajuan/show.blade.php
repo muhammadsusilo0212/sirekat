@@ -403,6 +403,101 @@
 
                 </div>
 
+                <!-- HASIL VALIDASI OTOMATIS -->
+                {{-- HASIL KEPUTUSAN OTOMATIS --}}
+                <div class="card mt-3 shadow-sm">
+
+                    <div class="card-header
+                        {{ $keputusanOtomatis['lolos_otomatis'] ? 'bg-success' : 'bg-warning' }}
+                        text-white">
+
+                        <strong>
+                            <i class="fas fa-robot me-2"></i>
+                            Hasil Keputusan Otomatis
+                        </strong>
+
+                    </div>
+
+                    <div class="card-body">
+
+                        @if($keputusanOtomatis['lolos_otomatis'])
+
+                            <div class="alert alert-success mb-3">
+
+                                <h5 class="fw-bold">
+                                    <i class="fas fa-check-circle me-2"></i>
+                                    LOLOS OTOMATIS
+                                </h5>
+
+                                Seluruh hasil validasi memenuhi ambang batas.
+                                Pengajuan dapat dilanjutkan ke tahap pembuatan SK.
+
+                            </div>
+
+                        @else
+
+                            <div class="alert alert-warning mb-3">
+
+                                <h5 class="fw-bold">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    PERLU PEMERIKSAAN MANUAL
+                                </h5>
+
+                                Terdapat data yang belum memenuhi ketentuan
+                                validasi otomatis dan perlu diperiksa Operator Dinas.
+
+                            </div>
+
+                            <h6 class="fw-bold">
+                                Alasan Pemeriksaan Manual:
+                            </h6>
+
+                            <ul class="mb-0">
+
+                                @foreach($keputusanOtomatis['alasan'] as $alasan)
+
+                                    <li>{{ $alasan }}</li>
+
+                                @endforeach
+
+                            </ul>
+
+                        @endif
+
+                        <hr>
+
+                        <h6 class="fw-bold">
+                            Ambang Batas Validasi
+                        </h6>
+
+                        <table class="table table-sm table-bordered mb-0">
+
+                            <tr>
+                                <th>Similarity Umum</th>
+                                <td>
+                                    {{ $keputusanOtomatis['ambang_batas']['similarity'] }}%
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <th>Similarity NIK</th>
+                                <td>
+                                    {{ $keputusanOtomatis['ambang_batas']['similarity_nik'] }}%
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <th>Confidence OCR</th>
+                                <td>
+                                    {{ $keputusanOtomatis['ambang_batas']['confidence_ocr'] }}%
+                                </td>
+                            </tr>
+
+                        </table>
+
+                    </div>
+
+                </div>
 
 
                <!--
